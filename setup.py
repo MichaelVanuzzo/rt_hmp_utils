@@ -22,9 +22,9 @@ setup(
     tests_require=["pytest"],
     entry_points={
         "console_scripts": [
-            "input_data_processor = rt_hmp_utils.input_data_processor:main",
             "hmp_model = rt_hmp_utils.hmp_model:main",
             "pose_publisher = rt_hmp_utils.pose_publisher:main",
+            "pose_processor = rt_hmp_utils.pose_processor:main",
         ],
     },
 )

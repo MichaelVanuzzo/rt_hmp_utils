@@ -10,6 +10,9 @@ from rt_hmp_interfaces.msg import Pose
 
 from .model_processors import *
 
+# enable colorized output for ROS2
+os.environ["RCUTILS_COLORIZED_OUTPUT"] = "1"
+
 
 class PoseProcessor(Node):
     """

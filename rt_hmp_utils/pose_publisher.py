@@ -8,6 +8,9 @@ from rcl_interfaces.msg import ParameterDescriptor as PD
 from rt_hmp_interfaces.msg import Pose
 from hmp_utils import MocapLoader, MocapData, H36MConstants, SmplConstants
 
+# enable colorized output for ROS2
+os.environ["RCUTILS_COLORIZED_OUTPUT"] = "1"
+
 
 class PosePublisher(Node):
     """
@@ -23,6 +26,11 @@ class PosePublisher(Node):
             namespace="",
             parameters=[
                 ("framerate", 25, PD(description="fps")),
+                (
+                    "resample",
+                    False,
+                    PD(description="resample mocap data to match framerate"),
+                ),
                 (
                     "dataset",
                     "h36m",
@@ -49,12 +57,16 @@ class PosePublisher(Node):
         # load dataset
         self.dataset = self.get_parameter("dataset").value
         self.dataset_path = self.get_parameter("dataset_path").value
+        self.resample = self.get_parameter("resample").value
         if self.dataset == "amass":
             self.load_amass(os.path.expanduser(self.dataset_path))
             self.body_model_type = "smpl"
         elif self.dataset == "h36m":
             self.load_h36m(os.path.expanduser(self.dataset_path))
             self.body_model_type = "h36m"
+        else:
+            self.get_logger().error(f"Invalid dataset: {self.dataset}")
+            sys.exit()
 
         # other initializations
         self.sequence = 0
@@ -68,6 +80,12 @@ class PosePublisher(Node):
 
         # get mocap data
         mocap: MocapData = self.dataset[self.sequence]
+
+        # check framerate at sequence start
+        if self.frame == 0 and self.framerate != mocap.framerate:
+            self.get_logger().warning(
+                f"Mocap framerate ({mocap.framerate}) does not match node framerate ({self.framerate})"
+            )
 
         # create Pose message
         msg = Pose()
@@ -90,6 +108,9 @@ class PosePublisher(Node):
 
         # update sequence counter
         if self.frame >= mocap.trans.shape[0]:
+            self.get_logger().info(
+                f"End of sequence {self.sequence}: {self.frame} frames"
+            )
             self.sequence += 1
             self.total_frames += self.frame
             self.frame = 0
@@ -107,9 +128,11 @@ class PosePublisher(Node):
         """
 
         self.get_logger().info(f"Loading H36M dataset from {path}")
+        target_framerate = self.framerate if self.resample else None
         mocap_loader = MocapLoader(
             body_model_type=H36MConstants.BODY_MODEL_TYPE,
             keypoint_ids_to_load=H36MConstants.KEYPOINTS,
+            target_framerate=target_framerate,
         )
         actions = [
             "walking",
@@ -135,7 +158,11 @@ class PosePublisher(Node):
             for action in actions:
                 for subact in subactions:
                     filename = f"{path}/S{subj}/{action}_{subact}.txt"
-                    self.dataset.append(mocap_loader.load_mocap(filename))
+                    try:
+                        mocap = mocap_loader.load_mocap(filename)
+                        self.dataset.append(mocap)
+                    except Exception as e:
+                        self.get_logger().error(f"Error loading {filename}: {e}")
         self.get_logger().info(f"Loaded {len(self.dataset)} sequences")
 
     def load_amass(self, path: str):
@@ -144,16 +171,22 @@ class PosePublisher(Node):
         """
 
         self.get_logger().info(f"Loading AMASS dataset from {path}")
+        target_framerate = self.framerate if self.resample else None
         mocap_loader = MocapLoader(
             body_model_type=SmplConstants.BODY_MODEL_TYPE,
             keypoint_ids_to_load=SmplConstants.KEYPOINTS,
+            target_framerate=target_framerate,
         )
         self.dataset = []
         for root, dirs, files in os.walk(path):
             for file in files:
                 if file.endswith(".npz"):
                     file_path = os.path.join(root, file)
-                    self.dataset.append(mocap_loader.load_mocap(file_path))
+                    try:
+                        mocap = mocap_loader.load_mocap(file_path)
+                        self.dataset.append(mocap)
+                    except Exception as e:
+                        self.get_logger().error(f"Error loading {file_path}: {e}")
         self.get_logger().info(f"Loaded {len(self.dataset)} sequences")
 
 

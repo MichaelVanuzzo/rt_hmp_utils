@@ -6,7 +6,7 @@ from rclpy.node import Node
 from rcl_interfaces.msg import ParameterDescriptor as PD
 
 from rt_hmp_interfaces.msg import Pose
-from hmp_utils import MocapLoader, MocapData, H36MConstants
+from hmp_utils import MocapLoader, MocapData, H36MConstants, SmplConstants
 
 
 class PosePublisher(Node):
@@ -50,13 +50,10 @@ class PosePublisher(Node):
         self.dataset = self.get_parameter("dataset").value
         self.dataset_path = self.get_parameter("dataset_path").value
         if self.dataset == "amass":
-            # TODO: load amass dataset
+            self.load_amass(os.path.expanduser(self.dataset_path))
             self.body_model_type = "smpl"
         elif self.dataset == "h36m":
-            self.dataset_path = os.path.expanduser(
-                os.path.join(self.dataset_path, "h3.6m/dataset")
-            )
-            self.load_h36m(self.dataset_path)
+            self.load_h36m(os.path.expanduser(self.dataset_path))
             self.body_model_type = "h36m"
 
         # other initializations
@@ -97,7 +94,7 @@ class PosePublisher(Node):
             self.total_frames += self.frame
             self.frame = 0
 
-        # terminate callback if all sequences have been published
+        # terminate node execution if all sequences have been published
         if self.sequence >= len(self.dataset):
             self.get_logger().info(
                 f"Finished publishing {self.sequence} sequences: {self.total_frames} total frames"
@@ -109,7 +106,7 @@ class PosePublisher(Node):
         Load Human3.6M dataset from the given path.
         """
 
-        self.get_logger().info(f"Loading H36M dataset")
+        self.get_logger().info(f"Loading H36M dataset from {path}")
         mocap_loader = MocapLoader(
             body_model_type=H36MConstants.BODY_MODEL_TYPE,
             keypoint_ids_to_load=H36MConstants.KEYPOINTS,
@@ -139,6 +136,24 @@ class PosePublisher(Node):
                 for subact in subactions:
                     filename = f"{path}/S{subj}/{action}_{subact}.txt"
                     self.dataset.append(mocap_loader.load_mocap(filename))
+        self.get_logger().info(f"Loaded {len(self.dataset)} sequences")
+
+    def load_amass(self, path: str):
+        """
+        Load AMASS dataset from the given path.
+        """
+
+        self.get_logger().info(f"Loading AMASS dataset from {path}")
+        mocap_loader = MocapLoader(
+            body_model_type=SmplConstants.BODY_MODEL_TYPE,
+            keypoint_ids_to_load=SmplConstants.KEYPOINTS,
+        )
+        self.dataset = []
+        for root, dirs, files in os.walk(path):
+            for file in files:
+                if file.endswith(".npz"):
+                    file_path = os.path.join(root, file)
+                    self.dataset.append(mocap_loader.load_mocap(file_path))
         self.get_logger().info(f"Loaded {len(self.dataset)} sequences")
 
 

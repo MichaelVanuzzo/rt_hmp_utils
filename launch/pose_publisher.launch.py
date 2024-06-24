@@ -12,8 +12,9 @@ def generate_launch_description():
                 output="screen",
                 parameters=[
                     {"framerate": 25},
-                    {"dataset": "h36m"},
-                    {"dataset_path": "~/datasets/"},
+                    {"dataset": "amass"},
+                    # {"dataset_path": "~/datasets/h3.6m/dataset"},
+                    {"dataset_path": "~/datasets/AMASS_H"},
                 ],
             )
         ]

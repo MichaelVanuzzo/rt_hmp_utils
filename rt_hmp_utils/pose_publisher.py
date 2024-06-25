@@ -81,11 +81,16 @@ class PosePublisher(Node):
         # get mocap data
         mocap: MocapData = self.dataset[self.sequence]
 
-        # check framerate at sequence start
-        if self.frame == 0 and self.framerate != mocap.framerate:
-            self.get_logger().warning(
-                f"Mocap framerate ({mocap.framerate}) does not match node framerate ({self.framerate})"
+        # print framerate at sequence start
+        if self.frame == 0:
+            self.get_logger().info(
+                f"Start of sequence {self.sequence} ({self.framerate} fps)"
             )
+            # check mocap framerate
+            if self.framerate != mocap.framerate:
+                self.get_logger().warning(
+                    f"Mocap framerate ({mocap.framerate}) does not match node framerate ({self.framerate})"
+                )
 
         # create Pose message
         msg = Pose()

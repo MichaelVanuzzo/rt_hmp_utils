@@ -4,7 +4,7 @@ import rclpy
 from rclpy.node import Node
 from rcl_interfaces.msg import ParameterDescriptor as PD
 
-import os, sys
+import os, sys, time
 import numpy as np
 from rt_hmp_interfaces.msg import Pose
 
@@ -22,6 +22,8 @@ class PoseProcessor(Node):
     def __init__(self):
         super().__init__("pose_processor")
         self.get_logger().info(f"Node pose_processor started")
+
+        self.models = ["DMGNN", "HRI", "PVRED", "STT", "ZERO"]
 
         # declare parameters
         self.declare_parameters(
@@ -41,18 +43,48 @@ class PoseProcessor(Node):
                     "hmp_model",
                     "PVRED",
                     PD(
-                        description="hmp model to use: 'PVRED', 'HRI', 'STT', 'DMGNN' or 'ZERO'"
+                        description=f"hmp model to use among {self.models}",
                     ),
                 ),
                 (
-                    "config_file_path",
+                    "config_file_dmgnn",
                     "",
-                    PD(description="path to the config file"),
+                    PD(description="path to the config file of dmgnn"),
                 ),
                 (
-                    "checkpoint_file_path",
+                    "checkpoint_dmgnn",
                     "",
-                    PD(description="path to the checkpoint file"),
+                    PD(description="path to the checkpoint file of dmgnn"),
+                ),
+                (
+                    "config_file_hri",
+                    "",
+                    PD(description="path to the config file of hri"),
+                ),
+                (
+                    "checkpoint_hri",
+                    "",
+                    PD(description="path to the checkpoint file of hri"),
+                ),
+                (
+                    "config_file_pvred",
+                    "",
+                    PD(description="path to the config file of pvred"),
+                ),
+                (
+                    "checkpoint_pvred",
+                    "",
+                    PD(description="path to the checkpoint file of pvred"),
+                ),
+                (
+                    "config_file_stt",
+                    "",
+                    PD(description="path to the config file of stt"),
+                ),
+                (
+                    "checkpoint_stt",
+                    "",
+                    PD(description="path to the checkpoint file of stt"),
                 ),
             ],
         )
@@ -66,16 +98,23 @@ class PoseProcessor(Node):
         )
         self.subscription  # prevent unused variable warning
 
+        # initialize config files and checkpoints
+        self.config_file = {}
+        self.checkpoint = {}
+        for model in self.models:
+            if model == "ZERO":
+                continue
+            self.config_file[model] = os.path.expanduser(
+                self.get_parameter(f"config_file_{model.lower()}").value
+            )
+            self.checkpoint[model] = os.path.expanduser(
+                self.get_parameter(f"checkpoint_{model.lower()}").value
+            )
+
         # other initializations
         self.past_frames = self.get_parameter("past_frames").value
         self.prediction_frames = self.get_parameter("prediction_frames").value
         self.hmp_model = self.get_parameter("hmp_model").value
-        self.config_file_path = os.path.expanduser(
-            self.get_parameter("config_file_path").value
-        )
-        self.checkpoint_file_path = os.path.expanduser(
-            self.get_parameter("checkpoint_file_path").value
-        )
         self.processor = self.get_processor(self.hmp_model)
         self.rots = None
         self.trans = None
@@ -95,6 +134,8 @@ class PoseProcessor(Node):
         # set body model type
         self.body_model_type = msg.body_model_type
 
+        # TODO: create buffers as torch tensors instead of numpy arrays to improve efficiency
+
         # create buffers if not initialized
         if self.rots is None or self.trans is None:
             self.rots = np.zeros((self.past_frames, msg.num_joints, 3))
@@ -113,14 +154,21 @@ class PoseProcessor(Node):
             return
 
         # process the buffers with the hmp model
+        start_time = time.time()
         predicted_rots, predicted_trans = self.processor.process(self.rots, self.trans)
+        end_time = time.time()
+        process_time = (end_time - start_time) * 1000
+        process_fps = 1000 / process_time
 
-        self.get_logger().info(f"Predicted rots shape: {predicted_rots.shape}")
+        self.get_logger().info(
+            f"[{process_time:.0f}ms|{process_fps:.1f}fps] Predicted rots: {predicted_rots.shape}"
+        )
         # TODO: publish the prediction
 
     def get_processor(self, hmp_model: str) -> BaseProcessor:
         """
-        Return the correct HMP model processor.
+        Return the correct HMP model processor. Throws an error if the model is not recognized
+        or the config/checkpoint files are not found.
 
         ---
         ### Args:
@@ -131,28 +179,49 @@ class PoseProcessor(Node):
         - `processor` (BaseProcessor): Processor for the given HMP model.
         """
 
+        # check if the model is recognized
+        if hmp_model not in self.models:
+            self.get_logger().error(f"Invalid HMP model: {hmp_model}")
+            sys.exit()
+
+        # get config_file and checkpoint
+        config_file = self.config_file[hmp_model]
+        checkpoint = self.checkpoint[hmp_model]
+
+        # check if the config_file and checkpoint exist
+        if not os.path.exists(config_file) and hmp_model != "ZERO":
+            self.get_logger().error(f"{hmp_model} config file not found: {config_file}")
+            sys.exit()
+        if not os.path.exists(checkpoint) and hmp_model != "ZERO":
+            self.get_logger().error(
+                f"{hmp_model} checkpoint file not found: {checkpoint}"
+            )
+            sys.exit()
+
+        # load the correct processor
+        self.get_logger().info(f"Loading {hmp_model} model")
         if hmp_model == "DMGNN":
-            self.get_logger().info(f"Loading DMGNN model")
             return DmgnnProcessor()
         elif hmp_model == "HRI":
-            self.get_logger().info(f"Loading HRI model")
-            return HriProcessor()
+            return HriProcessor(
+                config_file,
+                checkpoint,
+            )
         elif hmp_model == "PVRED":
-            self.get_logger().info(f"Loading PVRED model")
             return PvredProcessor(
                 self.past_frames,
                 self.prediction_frames,
-                self.config_file_path,
-                self.checkpoint_file_path,
+                config_file,
+                checkpoint,
             )
         elif hmp_model == "STT":
-            self.get_logger().info(f"Loading STT model")
             return SttProcessor()
         elif hmp_model == "ZERO":
-            self.get_logger().info(f"Loading Zero-Velocity model")
             return ZeroVelocityProcessor(self.prediction_frames)
         else:
-            self.get_logger().error(f"Invalid HMP model: {hmp_model}")
+            self.get_logger().error(
+                f"How did you get here? :-) Here's your error: Invalid HMP model: {hmp_model}"
+            )
             sys.exit()
 
 

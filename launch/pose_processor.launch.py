@@ -13,13 +13,23 @@ def generate_launch_description():
                 parameters=[
                     {"past_frames": 50},
                     {"prediction_frames": 25},
-                    {"hmp_model": "PVRED"},
+                    # {"hmp_model": "ZERO"},
+                    # {"hmp_model": "PVRED"},
+                    {"hmp_model": "HRI"},
+                    {"config_file_dmgnn": ""},
+                    {"checkpoint_dmgnn": ""},
+                    {"config_file_hri": ""},
+                    {"checkpoint_hri": ""},
                     {
-                        "config_file_path": "~/rt_ws/src/rt_hmp_utils/rt_hmp_utils/model_config/PVRED/config_h36m.yaml"
+                        # "config_file_pvred": "~/rt_ws/src/rt_hmp_utils/rt_hmp_utils/model_config/PVRED/config_h36m.yaml"
+                        "config_file_pvred": "~/rt_ws/src/rt_hmp_utils/rt_hmp_utils/model_config/PVRED/config_amass_25.yaml"
                     },
                     {
-                        "checkpoint_file_path": "~/rt_ws/src/rt_hmp_utils/rt_hmp_utils/model_config/PVRED/2023_10_16_16_59_55_h36m_epoch_4200_err_08713835.pt"
+                        # "checkpoint_pvred": "~/rt_ws/src/rt_hmp_utils/rt_hmp_utils/model_config/PVRED/2023_10_16_16_59_55_h36m_epoch_4200_err_08713835.pt"
+                        "checkpoint_pvred": "~/rt_ws/src/rt_hmp_utils/rt_hmp_utils/model_config/PVRED/2023_10_13_13_14_27_amass_log-file_log_amass_25_epoch_1135_err_14725773.pt"
                     },
+                    {"config_file_stt": ""},
+                    {"checkpoint_stt": ""},
                 ],
             )
         ]

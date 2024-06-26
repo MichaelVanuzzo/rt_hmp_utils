@@ -13,10 +13,10 @@ def generate_launch_description():
                 parameters=[
                     {"framerate": 25},
                     {"resample": True},
-                    # {"dataset": "h36m"},
-                    {"dataset": "amass"},
-                    # {"dataset_path": "~/datasets/h3.6m/dataset"},
-                    {"dataset_path": "~/datasets/AMASS_H"},
+                    {"dataset": "h36m"},
+                    # {"dataset": "amass"},
+                    {"dataset_path": "~/datasets/h3.6m/dataset"},
+                    # {"dataset_path": "~/datasets/AMASS_H"},
                 ],
             )
         ]

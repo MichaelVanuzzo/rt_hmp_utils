@@ -6,11 +6,14 @@ from .base_processor import BaseProcessor
 
 
 class DmgnnProcessor(BaseProcessor):
-    def __init__(self) -> None:
-        """
-        Initialize the DMGNN model's processor.
-        """
 
+    def __init__(
+        self,
+        past_frames: int,
+        prediction_frames: int,
+        config_file_path: str,
+        checkpoint_file_path: str,
+    ) -> None:
         pass
 
     def process(

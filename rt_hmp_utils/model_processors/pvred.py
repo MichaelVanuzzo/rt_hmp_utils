@@ -1,11 +1,10 @@
 # processor for the pvred model.
 
-import sys
-from more_itertools import last
 import numpy as np
 from typing import Optional
 from .base_processor import BaseProcessor
 
+import sys
 import yaml
 import argparse
 import torch
@@ -13,6 +12,7 @@ from ..hmp_models.PVRED.model.seq2seq import EncodeDecodeModel
 
 
 class PvredProcessor(BaseProcessor):
+
     def __init__(
         self,
         past_frames: int,
@@ -20,16 +20,7 @@ class PvredProcessor(BaseProcessor):
         config_file_path: str,
         checkpoint_file_path: str,
     ) -> None:
-        """
-        Initialize the PVRED model's processor.
 
-        ---
-        ### Args:
-        - `past_frames` (int): number of frames to process in the hmp model.
-        - `prediction_frames` (int): number of frames to predict in the hmp model.
-        - `config_file_path` (str): path to the config file.
-        - `checkpoint_file_path` (str): path to the checkpoint file.
-        """
 
         # Load the config file
         with open(config_file_path, "r") as f:

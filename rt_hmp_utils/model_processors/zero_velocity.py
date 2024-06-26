@@ -1,21 +1,19 @@
 # processor for the zero-velocity model.
 
-import sys
 import numpy as np
 from typing import Optional
 from .base_processor import BaseProcessor
 
 
 class ZeroVelocityProcessor(BaseProcessor):
-    def __init__(self, prediction_frames: int) -> None:
-        """
-        Initialize the ZERO-velocity model's processor.
 
-        ---
-        ### Args:
-        - `prediction_frames` (int): Number of frames to predict.
-        """
-
+    def __init__(
+        self,
+        past_frames: int,
+        prediction_frames: int,
+        config_file_path: str,
+        checkpoint_file_path: str,
+    ) -> None:
         self.prediction_frames = prediction_frames
 
     def process(

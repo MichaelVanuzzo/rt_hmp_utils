@@ -1,0 +1,8 @@
+body_model_type: h36m
+in_features: 48
+kernel_size: 10
+d_model: 256
+num_stage: 12
+dct_n: 20
+input_n: 50
+output_n: 25

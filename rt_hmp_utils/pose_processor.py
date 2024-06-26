@@ -103,13 +103,15 @@ class PoseProcessor(Node):
         self.checkpoint = {}
         for model in self.models:
             if model == "ZERO":
-                continue
-            self.config_file[model] = os.path.expanduser(
-                self.get_parameter(f"config_file_{model.lower()}").value
-            )
-            self.checkpoint[model] = os.path.expanduser(
-                self.get_parameter(f"checkpoint_{model.lower()}").value
-            )
+                self.config_file[model] = ""
+                self.checkpoint[model] = ""
+            else:
+                self.config_file[model] = os.path.expanduser(
+                    self.get_parameter(f"config_file_{model.lower()}").value
+                )
+                self.checkpoint[model] = os.path.expanduser(
+                    self.get_parameter(f"checkpoint_{model.lower()}").value
+                )
 
         # other initializations
         self.past_frames = self.get_parameter("past_frames").value

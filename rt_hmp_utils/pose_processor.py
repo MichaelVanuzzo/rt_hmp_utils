@@ -3,6 +3,7 @@
 import rclpy
 from rclpy.node import Node
 from rcl_interfaces.msg import ParameterDescriptor as PD
+from rclpy.qos import QoSProfile, QoSReliabilityPolicy, QoSHistoryPolicy
 
 import os, sys, time
 import numpy as np
@@ -89,12 +90,18 @@ class PoseProcessor(Node):
             ],
         )
 
+        # create quality of service profile
+        qos_profile = QoSProfile(
+            history=QoSHistoryPolicy.KEEP_ALL,
+            reliability=QoSReliabilityPolicy.RELIABLE,
+        )
+
         # create subscription
         self.subscription = self.create_subscription(
             msg_type=Pose,
             topic="pose_topic",
             callback=self.pose_processor_callback,
-            qos_profile=10,
+            qos_profile=qos_profile,
         )
         self.subscription  # prevent unused variable warning
 
@@ -165,6 +172,7 @@ class PoseProcessor(Node):
         self.get_logger().info(
             f"[{process_time:.0f}ms|{process_fps:.1f}fps] Predicted rots: {predicted_rots.shape}"
         )
+
         # TODO: publish the prediction
 
     def get_processor(self, hmp_model: str) -> BaseProcessor:

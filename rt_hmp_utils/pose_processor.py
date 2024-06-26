@@ -87,6 +87,20 @@ class PoseProcessor(Node):
                     "",
                     PD(description="path to the checkpoint file of stt"),
                 ),
+                (
+                    "save_prediction",
+                    -1,
+                    PD(
+                        description="if set, a prediction will be saved from (save_prediction-past_frames) to (save_prediction+prediction_frames) in a .npy file"
+                    ),
+                ),
+                (
+                    "save_prediction_path",
+                    "",
+                    PD(
+                        description="directory where the prediction will be saved if save_prediction is set"
+                    ),
+                ),
             ],
         )
 
@@ -128,6 +142,10 @@ class PoseProcessor(Node):
         self.rots = None
         self.trans = None
         self.total_frames = 0
+        self.save_prediction = self.get_parameter("save_prediction").value
+        self.save_prediction_path = os.path.expanduser(
+            self.get_parameter("save_prediction_path").value
+        )
 
         # log initialization complete
         self.get_logger().info(f"Initialization complete.")
@@ -174,6 +192,27 @@ class PoseProcessor(Node):
         )
 
         # TODO: publish the prediction
+
+        # save prediction according to the save_prediction parameter
+        if (
+            self.save_prediction > self.past_frames
+            and self.total_frames == self.save_prediction
+        ):
+            # concatenate the rots and predicted_rots
+            saved_sequence = np.concatenate((self.rots, predicted_rots), axis=0)
+
+            # create the save directory if it does not exist
+            os.makedirs(self.save_prediction_path, exist_ok=True)
+
+            # set the save path
+            filename = f"{self.hmp_model}_{self.body_model_type}.npy"
+            save_path = os.path.join(self.save_prediction_path, filename)
+
+            # save the sequence
+            np.save(save_path, saved_sequence)
+            self.get_logger().warning(
+                f"""Saved sequence [{self.total_frames-self.past_frames}:{self.total_frames}->{self.total_frames+self.prediction_frames}] to {save_path}"""
+            )
 
     def get_processor(self, hmp_model: str) -> BaseProcessor:
         """

@@ -30,6 +30,10 @@ def generate_launch_description():
                     },
                     {"config_file_stt": ""},
                     {"checkpoint_stt": ""},
+                    {"save_prediction": 75},
+                    {
+                        "save_prediction_path": "~/rt_ws/src/rt_hmp_utils/rt_hmp_utils/visualize"
+                    },
                 ],
             )
         ]

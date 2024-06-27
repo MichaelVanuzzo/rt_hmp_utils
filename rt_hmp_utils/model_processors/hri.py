@@ -119,44 +119,56 @@ class HriProcessor(BaseProcessor):
         # add translation to reach 99 dim (only h36m)
         if trans is None:
             trans = np.zeros([rots.shape[0], 1, 3])
-        ang_h36 = np.concatenate([trans, rots], axis=1)
+        model_input = np.concatenate([trans, rots], axis=1)
 
         # get the number of joints
-        num_joints = ang_h36.shape[1]
+        num_joints = model_input.shape[1]
 
-        # reshape to (batch_size, frames, joints * 3)
-        ang_h36 = ang_h36.reshape([1, self.args.input_n, num_joints * 3])
+        # reshape to (batch_size=1, frames, joints * 3)
+        model_input = model_input.reshape([1, self.args.input_n, num_joints * 3])
 
-        # convert to torch tensor
-        ang_h36 = torch.tensor(ang_h36).float().cuda()
-        ang_src = ang_h36.clone()[:, :, self.dim_used]
+        with torch.no_grad():
+            # convert to torch tensor
+            model_input = torch.tensor(model_input, dtype=torch.float32).cuda()
 
-        # use the model
-        ang_out_all = self.model(
-            ang_src,
-            input_n=self.args.input_n,
-            output_n=self.args.kernel_size,
-            itera=self.itera,
-        )
+            # take only the dimensions used by the model, the resulting shape is (1, frames, len(dim_used))
+            model_input = model_input[:, :, self.dim_used]
 
-        ang_out_all = (
-            ang_out_all[:, self.args.kernel_size :]
-            .transpose(1, 2)
-            .reshape([1, self.args.kernel_size * self.itera, -1])[
-                :, : self.args.output_n
-            ]
-        )
+            # use the model, the output shape is (1, dct_n, itera, len(dim_used))
+            model_output: torch.Tensor = self.model(
+                model_input,
+                input_n=self.args.input_n,
+                output_n=self.args.kernel_size,
+                itera=self.itera,
+            )
 
-        ang_out = torch.zeros([1, self.args.output_n, num_joints * 3]).cuda()
+            # take only the last kernel_size frames from each iteration, the resulting shape is (1, kernel_size, itera, len(dim_used))
+            model_output = model_output[:, self.args.kernel_size :]
 
-        ang_out[:, :, self.dim_used] = ang_out_all
+            # transpose dct_n and itera dimensions, then reshape to (1, itera * kernel_size, len(dim_used))
+            model_output = model_output.transpose(1, 2).reshape(
+                [1, self.args.kernel_size * self.itera, -1]
+            )
 
-        # reshape to (frames, joints, 3) and convert to numpy
-        predicted_rots = (
-            ang_out.reshape([self.args.output_n, num_joints, 3]).cpu().detach().numpy()
-        )
+            # take only the first output_n frames, the resulting shape is (1, output_n, len(dim_used))
+            model_output = model_output[:, : self.args.output_n]
 
-        # remove translation
-        predicted_rots = predicted_rots[:, 1:]
+            # create the output tensor, the shape is (1, output_n, joints * 3)
+            predicted_rots = torch.zeros(
+                [1, self.args.output_n, num_joints * 3], dtype=torch.float32
+            ).cuda()
+
+            # fill the predicted rots tensor with the model output
+            predicted_rots[:, :, self.dim_used] = model_output
+
+            # reshape to (frames, joints, 3) and convert to numpy
+            predicted_rots = (
+                predicted_rots.reshape([self.args.output_n, num_joints, 3])
+                .cpu()
+                .numpy()
+            )
+
+            # remove translation (only h36m)
+            predicted_rots = predicted_rots[:, 1:]
 
         return predicted_rots, None

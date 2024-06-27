@@ -7,6 +7,7 @@ from rclpy.qos import QoSProfile, QoSReliabilityPolicy, QoSHistoryPolicy
 
 import os, sys, time
 import numpy as np
+from enum import Enum
 from rt_hmp_interfaces.msg import Pose
 
 from .model_processors import *
@@ -19,12 +20,15 @@ class PoseProcessor(Node):
     """
     ROS2 node to process Pose messages.
     """
+    class HmpModels(Enum):
+        DMGNN = "DMGNN"
+        HRI = "HRI"
+        PVRED = "PVRED"
+        ZERO = "ZERO"
 
     def __init__(self):
         super().__init__("pose_processor")
         self.get_logger().info(f"Node pose_processor started")
-
-        self.models = ["DMGNN", "HRI", "PVRED", "ZERO"]
 
         # declare parameters
         self.declare_parameters(
@@ -44,7 +48,7 @@ class PoseProcessor(Node):
                     "hmp_model",
                     "PVRED",
                     PD(
-                        description=f"hmp model to use among {self.models}",
+                        description=f"hmp model to use among {[model.name for model in self.HmpModels]}",
                     ),
                 ),
                 (
@@ -112,22 +116,22 @@ class PoseProcessor(Node):
         # initialize config files and checkpoints
         self.config_file = {}
         self.checkpoint = {}
-        for model in self.models:
-            if model == "ZERO":
+        for model in self.HmpModels:
+            if model == self.HmpModels.ZERO:
                 self.config_file[model] = ""
                 self.checkpoint[model] = ""
             else:
                 self.config_file[model] = os.path.expanduser(
-                    self.get_parameter(f"config_file_{model.lower()}").value
+                    self.get_parameter(f"config_file_{model.name.lower()}").value
                 )
                 self.checkpoint[model] = os.path.expanduser(
-                    self.get_parameter(f"checkpoint_{model.lower()}").value
+                    self.get_parameter(f"checkpoint_{model.name.lower()}").value
                 )
 
         # other initializations
         self.past_frames = self.get_parameter("past_frames").value
         self.prediction_frames = self.get_parameter("prediction_frames").value
-        self.hmp_model = self.get_parameter("hmp_model").value
+        self.hmp_model = self.HmpModels[self.get_parameter("hmp_model").value]
         self.processor = self.get_processor(self.hmp_model)
         self.rots = None
         self.trans = None
@@ -195,7 +199,7 @@ class PoseProcessor(Node):
             os.makedirs(self.save_prediction_path, exist_ok=True)
 
             # set the save path
-            filename = f"{self.hmp_model}_{self.body_model_type}.npy"
+            filename = f"{self.hmp_model.name}_{self.body_model_type}.npy"
             save_path = os.path.join(self.save_prediction_path, filename)
 
             # save the sequence
@@ -204,14 +208,14 @@ class PoseProcessor(Node):
                 f"""Saved sequence [{self.total_frames-self.past_frames}:{self.total_frames}->{self.total_frames+self.prediction_frames}] to {save_path}"""
             )
 
-    def get_processor(self, hmp_model: str) -> BaseProcessor:
+    def get_processor(self, hmp_model: HmpModels) -> BaseProcessor:
         """
         Return the correct HMP model processor. Throws an error if the model is not recognized
         or the config/checkpoint files are not found.
 
         ---
         ### Args:
-        - `hmp_model` (str): HMP model to use, one of 'DMGNN', 'HRI', 'PVRED' or 'ZERO'.
+        - `hmp_model` (HmpModels): HMP model to use, available options are defined in the HmpModels enum.
 
         ---
         ### Returns:
@@ -219,8 +223,8 @@ class PoseProcessor(Node):
         """
 
         # check if the model is recognized
-        if hmp_model not in self.models:
-            self.get_logger().error(f"Invalid HMP model: {hmp_model}")
+        if hmp_model not in self.HmpModels:
+            self.get_logger().error(f"Invalid HMP model: {hmp_model.name}")
             sys.exit()
 
         # get config_file and checkpoint
@@ -228,39 +232,41 @@ class PoseProcessor(Node):
         checkpoint = self.checkpoint[hmp_model]
 
         # check if the config_file and checkpoint exist
-        if not os.path.exists(config_file) and hmp_model != "ZERO":
-            self.get_logger().error(f"{hmp_model} config file not found: {config_file}")
-            sys.exit()
-        if not os.path.exists(checkpoint) and hmp_model != "ZERO":
+        if not os.path.exists(config_file) and hmp_model != self.HmpModels.ZERO:
             self.get_logger().error(
-                f"{hmp_model} checkpoint file not found: {checkpoint}"
+                f"{hmp_model.name} config file not found: {config_file}"
+            )
+            sys.exit()
+        if not os.path.exists(checkpoint) and hmp_model != self.HmpModels.ZERO:
+            self.get_logger().error(
+                f"{hmp_model.name} checkpoint file not found: {checkpoint}"
             )
             sys.exit()
 
         # load the correct processor
-        self.get_logger().info(f"Loading {hmp_model} model")
-        if hmp_model == "DMGNN":
+        self.get_logger().info(f"Loading {hmp_model.name} model")
+        if hmp_model == self.HmpModels.DMGNN:
             return DmgnnProcessor(
                 self.past_frames,
                 self.prediction_frames,
                 config_file,
                 checkpoint,
             )
-        elif hmp_model == "HRI":
+        elif hmp_model == self.HmpModels.HRI:
             return HriProcessor(
                 self.past_frames,
                 self.prediction_frames,
                 config_file,
                 checkpoint,
             )
-        elif hmp_model == "PVRED":
+        elif hmp_model == self.HmpModels.PVRED:
             return PvredProcessor(
                 self.past_frames,
                 self.prediction_frames,
                 config_file,
                 checkpoint,
             )
-        elif hmp_model == "ZERO":
+        elif hmp_model == self.HmpModels.ZERO:
             return ZeroVelocityProcessor(
                 self.past_frames,
                 self.prediction_frames,
@@ -269,7 +275,7 @@ class PoseProcessor(Node):
             )
         else:
             self.get_logger().error(
-                f"How did you get here? :-) Here's your error: Invalid HMP model: {hmp_model}"
+                f"How did you get here? :-) Here's your error: Invalid HMP model: {hmp_model.name}"
             )
             sys.exit()
 

@@ -192,21 +192,7 @@ class PoseProcessor(Node):
             self.save_prediction > self.past_frames
             and self.total_frames == self.save_prediction
         ):
-            # concatenate the rots and predicted_rots
-            saved_sequence = np.concatenate((self.rots, predicted_rots), axis=0)
-
-            # create the save directory if it does not exist
-            os.makedirs(self.save_prediction_path, exist_ok=True)
-
-            # set the save path
-            filename = f"{self.hmp_model.name}_{self.body_model_type}.npy"
-            save_path = os.path.join(self.save_prediction_path, filename)
-
-            # save the sequence
-            np.save(save_path, saved_sequence)
-            self.get_logger().warning(
-                f"""Saved sequence [{self.total_frames-self.past_frames}:{self.total_frames}->{self.total_frames+self.prediction_frames}] to {save_path}"""
-            )
+            self.save_prediction_npy(predicted_rots)
 
     def get_processor(self, hmp_model: HmpModels) -> BaseProcessor:
         """
@@ -278,6 +264,31 @@ class PoseProcessor(Node):
                 f"How did you get here? :-) Here's your error: Invalid HMP model: {hmp_model.name}"
             )
             sys.exit()
+
+    def save_prediction_npy(self, predicted_rots: np.ndarray) -> None:
+        """
+        Concatenate the rots and the predicted rots and save to a .npy file.
+
+        ---
+        ### Args:
+        - `predicted_rots` (np.ndarray): Predicted rotations.
+        """
+
+        # concatenate the rots and predicted_rots
+        saved_sequence = np.concatenate((self.rots, predicted_rots), axis=0)
+
+        # create the save directory if it does not exist
+        os.makedirs(self.save_prediction_path, exist_ok=True)
+
+        # set the save path
+        filename = f"{self.hmp_model.name}_{self.body_model_type}.npy"
+        save_path = os.path.join(self.save_prediction_path, filename)
+
+        # save the sequence
+        np.save(save_path, saved_sequence)
+        self.get_logger().warning(
+            f"""Saved sequence [{self.total_frames-self.past_frames}:{self.total_frames}->{self.total_frames+self.prediction_frames}] to {save_path}"""
+        )
 
 
 def main():

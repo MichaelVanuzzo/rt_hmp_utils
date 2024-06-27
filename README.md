@@ -8,7 +8,6 @@ There are two nodes in this package:
 - [DMGNN](https://github.com/Human-Pose-Forecasting/DMGNN) (TODO)
 - [HRI](https://github.com/Human-Pose-Forecasting/HisRepItself) (h36m only)
 - [PVRED](https://github.com/Human-Pose-Forecasting/PVRED)
-- [STT](https://github.com/Human-Pose-Forecasting/spatio-temporal-transformer) (TODO)
 - Zero-Velocity
 
 ### Contents

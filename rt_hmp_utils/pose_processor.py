@@ -24,7 +24,7 @@ class PoseProcessor(Node):
         super().__init__("pose_processor")
         self.get_logger().info(f"Node pose_processor started")
 
-        self.models = ["DMGNN", "HRI", "PVRED", "STT", "ZERO"]
+        self.models = ["DMGNN", "HRI", "PVRED", "ZERO"]
 
         # declare parameters
         self.declare_parameters(
@@ -76,16 +76,6 @@ class PoseProcessor(Node):
                     "checkpoint_pvred",
                     "",
                     PD(description="path to the checkpoint file of pvred"),
-                ),
-                (
-                    "config_file_stt",
-                    "",
-                    PD(description="path to the config file of stt"),
-                ),
-                (
-                    "checkpoint_stt",
-                    "",
-                    PD(description="path to the checkpoint file of stt"),
                 ),
                 (
                     "save_prediction",
@@ -221,7 +211,7 @@ class PoseProcessor(Node):
 
         ---
         ### Args:
-        - `hmp_model` (str): HMP model to use, one of 'PVRED', 'HRI', 'STT', 'DMGNN' or 'ZERO'.
+        - `hmp_model` (str): HMP model to use, one of 'DMGNN', 'HRI', 'PVRED' or 'ZERO'.
 
         ---
         ### Returns:
@@ -265,13 +255,6 @@ class PoseProcessor(Node):
             )
         elif hmp_model == "PVRED":
             return PvredProcessor(
-                self.past_frames,
-                self.prediction_frames,
-                config_file,
-                checkpoint,
-            )
-        elif hmp_model == "STT":
-            return SttProcessor(
                 self.past_frames,
                 self.prediction_frames,
                 config_file,

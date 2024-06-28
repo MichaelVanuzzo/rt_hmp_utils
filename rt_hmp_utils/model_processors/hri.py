@@ -10,6 +10,7 @@ import argparse
 import torch
 import math
 from ..hmp_models.HRI.model.AttModel import AttModel
+from hmp_utils import ForwardKinematics, SmplConstants
 
 
 class HriProcessor(BaseProcessor):
@@ -21,8 +22,6 @@ class HriProcessor(BaseProcessor):
         config_file_path: str,
         checkpoint_file_path: str,
     ) -> None:
-
-        # NOTE: this is the first version of hri processor and is meant for h36m only
 
         # Load the config file
         with open(config_file_path, "r") as f:
@@ -43,72 +42,46 @@ class HriProcessor(BaseProcessor):
 
         # Initialize the model
         self.model = AttModel(
-            in_features=self.args.in_features,
+            in_features=len(self.args.dim_used),
             kernel_size=self.args.kernel_size,
             d_model=self.args.d_model,
             num_stage=self.args.num_stage,
             dct_n=self.args.dct_n,
         )
+
+        # Use DataParallel for amass (necessary because of the checkpoint format)
+        if self.args.body_model_type == "smpl":
+            self.model = torch.nn.DataParallel(self.model)
+
+        # Move model to GPU
         self.model.cuda()
-        self.model.eval()
 
         # Load the checkpoint
         checkpoint = torch.load(checkpoint_file_path)
         self.model.load_state_dict(checkpoint["state_dict"])
 
-        self.dim_used = np.array(
-            [
-                6,
-                7,
-                8,
-                9,
-                12,
-                13,
-                14,
-                15,
-                21,
-                22,
-                23,
-                24,
-                27,
-                28,
-                29,
-                30,
-                36,
-                37,
-                38,
-                39,
-                40,
-                41,
-                42,
-                43,
-                44,
-                45,
-                46,
-                47,
-                51,
-                52,
-                53,
-                54,
-                55,
-                56,
-                57,
-                60,
-                61,
-                62,
-                75,
-                76,
-                77,
-                78,
-                79,
-                80,
-                81,
-                84,
-                85,
-                86,
-            ]
-        )
-        self.itera = math.ceil(self.args.output_n / self.args.kernel_size)
+        # Use 'module' for amass (needed because of DataParallel)
+        if self.args.body_model_type == "smpl":
+            self.model = self.model.module
+
+        # Set the model to evaluation mode
+        self.model.eval()
+
+        # Convert dim_used list to numpy array
+        self.dim_used = np.array(self.args.dim_used)
+
+        # Calculate output size of the model
+        self.out_net = self.args.dct_n - self.args.kernel_size
+
+        # Calculate the number of iterations
+        self.itera = math.ceil(self.args.output_n / self.out_net)
+
+        if self.args.body_model_type == "smpl":
+            # Forward kinematic processor
+            self.fk_processor = ForwardKinematics(
+                SmplConstants.OFFSETS, SmplConstants.PARENTS
+            )
+            self.fk_processor.set_body_model_type(SmplConstants.BODY_MODEL_TYPE)
 
     def process(
         self,
@@ -116,10 +89,17 @@ class HriProcessor(BaseProcessor):
         trans: Optional[np.ndarray] = None,
     ) -> tuple[np.ndarray, Optional[np.ndarray]]:
 
-        # add translation to reach 99 dim (only h36m)
-        if trans is None:
-            trans = np.zeros([rots.shape[0], 1, 3])
-        model_input = np.concatenate([trans, rots], axis=1)
+        # preliminary operations, different for the various model types
+        if self.args.body_model_type == "h36m":
+            # add translation to reach 99 dim
+            if trans is None:
+                trans = np.zeros([rots.shape[0], 1, 3])
+            model_input = np.concatenate([trans, rots], axis=1)
+        elif self.args.body_model_type == "smpl":
+            # apply forward kinematic
+            model_input = self.fk_processor.compute_fk(rots, apply_root_rotation=True)
+            # multiply by 1000 to convert to mm
+            model_input *= 1000
 
         # get the number of joints
         num_joints = model_input.shape[1]
@@ -138,37 +118,40 @@ class HriProcessor(BaseProcessor):
             model_output: torch.Tensor = self.model(
                 model_input,
                 input_n=self.args.input_n,
-                output_n=self.args.kernel_size,
+                output_n=self.out_net,
                 itera=self.itera,
             )
 
-            # take only the last kernel_size frames from each iteration, the resulting shape is (1, kernel_size, itera, len(dim_used))
+            # take only the last out_net frames from each iteration, the resulting shape is (1, out_net, itera, len(dim_used))
             model_output = model_output[:, self.args.kernel_size :]
 
-            # transpose dct_n and itera dimensions, then reshape to (1, itera * kernel_size, len(dim_used))
+            # transpose out_net and itera dimensions, then reshape to (1, itera * out_net, len(dim_used))
             model_output = model_output.transpose(1, 2).reshape(
-                [1, self.args.kernel_size * self.itera, -1]
+                [1, self.out_net * self.itera, -1]
             )
 
             # take only the first output_n frames, the resulting shape is (1, output_n, len(dim_used))
             model_output = model_output[:, : self.args.output_n]
 
             # create the output tensor, the shape is (1, output_n, joints * 3)
-            predicted_rots = torch.zeros(
+            prediction = torch.zeros(
                 [1, self.args.output_n, num_joints * 3], dtype=torch.float32
             ).cuda()
 
-            # fill the predicted rots tensor with the model output
-            predicted_rots[:, :, self.dim_used] = model_output
+            # fill the prediction tensor with the model output
+            prediction[:, :, self.dim_used] = model_output
 
             # reshape to (frames, joints, 3) and convert to numpy
-            predicted_rots = (
-                predicted_rots.reshape([self.args.output_n, num_joints, 3])
-                .cpu()
-                .numpy()
+            prediction = (
+                prediction.reshape([self.args.output_n, num_joints, 3]).cpu().numpy()
             )
 
-            # remove translation (only h36m)
-            predicted_rots = predicted_rots[:, 1:]
+        # final operations, different for the various model types
+        if self.args.body_model_type == "h36m":
+            # remove translation
+            prediction = prediction[:, 1:]
+        elif self.args.body_model_type == "smpl":
+            # divide by 1000 to convert back to m
+            prediction /= 1000
 
-        return predicted_rots, None
+        return prediction, None

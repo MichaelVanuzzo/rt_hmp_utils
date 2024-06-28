@@ -19,10 +19,12 @@ def generate_launch_description():
                     {"config_file_dmgnn": ""},
                     {"checkpoint_dmgnn": ""},
                     {
-                        "config_file_hri": "~/rt_ws/src/rt_hmp_utils/rt_hmp_utils/model_config/HRI/config_h36m.yaml"
+                        # "config_file_hri": "~/rt_ws/src/rt_hmp_utils/rt_hmp_utils/model_config/HRI/config_h36m.yaml"
+                        "config_file_hri": "~/rt_ws/src/rt_hmp_utils/rt_hmp_utils/model_config/HRI/config_amass.yaml"
                     },
                     {
-                        "checkpoint_hri": "~/rt_ws/src/rt_hmp_utils/rt_hmp_utils/hmp_models/HRI/checkpoint/pretrained/h36m_ang_in50_out10_dctn20/ckpt_best.pth.tar"
+                        # "checkpoint_hri": "~/rt_ws/src/rt_hmp_utils/rt_hmp_utils/hmp_models/HRI/checkpoint/pretrained/h36m_ang_in50_out10_dctn20/ckpt_best.pth.tar"
+                        "checkpoint_hri": "~/rt_ws/src/rt_hmp_utils/rt_hmp_utils/hmp_models/HRI/checkpoint/pretrained/amass_3d_in50_out25_dctn30/ckpt_best.pth.tar"
                     },
                     {
                         "config_file_pvred": "~/rt_ws/src/rt_hmp_utils/rt_hmp_utils/model_config/PVRED/config_h36m.yaml"

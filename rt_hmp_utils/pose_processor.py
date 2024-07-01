@@ -52,34 +52,14 @@ class PoseProcessor(Node):
                     ),
                 ),
                 (
-                    "config_file_dmgnn",
+                    "config_file",
                     "",
-                    PD(description="path to the config file of dmgnn"),
+                    PD(description="path to the config file"),
                 ),
                 (
-                    "checkpoint_dmgnn",
+                    "checkpoint",
                     "",
-                    PD(description="path to the checkpoint file of dmgnn"),
-                ),
-                (
-                    "config_file_hri",
-                    "",
-                    PD(description="path to the config file of hri"),
-                ),
-                (
-                    "checkpoint_hri",
-                    "",
-                    PD(description="path to the checkpoint file of hri"),
-                ),
-                (
-                    "config_file_pvred",
-                    "",
-                    PD(description="path to the config file of pvred"),
-                ),
-                (
-                    "checkpoint_pvred",
-                    "",
-                    PD(description="path to the checkpoint file of pvred"),
+                    PD(description="path to the checkpoint file"),
                 ),
                 (
                     "save_prediction",
@@ -113,20 +93,9 @@ class PoseProcessor(Node):
         )
         self.subscription  # prevent unused variable warning
 
-        # initialize config files and checkpoints
-        self.config_file = {}
-        self.checkpoint = {}
-        for model in self.HmpModels:
-            if model == self.HmpModels.ZERO:
-                self.config_file[model] = ""
-                self.checkpoint[model] = ""
-            else:
-                self.config_file[model] = os.path.expanduser(
-                    self.get_parameter(f"config_file_{model.name.lower()}").value
-                )
-                self.checkpoint[model] = os.path.expanduser(
-                    self.get_parameter(f"checkpoint_{model.name.lower()}").value
-                )
+        # initialize config file and checkpoint
+        self.config_file = os.path.expanduser(self.get_parameter("config_file").value)
+        self.checkpoint = os.path.expanduser(self.get_parameter("checkpoint").value)
 
         # other initializations
         self.past_frames = self.get_parameter("past_frames").value
@@ -219,19 +188,15 @@ class PoseProcessor(Node):
             self.get_logger().error(f"Invalid HMP model: {hmp_model.name}")
             sys.exit()
 
-        # get config_file and checkpoint
-        config_file = self.config_file[hmp_model]
-        checkpoint = self.checkpoint[hmp_model]
-
         # check if the config_file and checkpoint exist
-        if not os.path.exists(config_file) and hmp_model != self.HmpModels.ZERO:
+        if not os.path.exists(self.config_file) and hmp_model != self.HmpModels.ZERO:
             self.get_logger().error(
-                f"{hmp_model.name} config file not found: {config_file}"
+                f"{hmp_model.name} config file not found: {self.config_file}"
             )
             sys.exit()
-        if not os.path.exists(checkpoint) and hmp_model != self.HmpModels.ZERO:
+        if not os.path.exists(self.checkpoint) and hmp_model != self.HmpModels.ZERO:
             self.get_logger().error(
-                f"{hmp_model.name} checkpoint file not found: {checkpoint}"
+                f"{hmp_model.name} checkpoint file not found: {self.checkpoint}"
             )
             sys.exit()
 
@@ -249,8 +214,8 @@ class PoseProcessor(Node):
             return processors[hmp_model](
                 self.past_frames,
                 self.prediction_frames,
-                config_file,
-                checkpoint,
+                self.config_file,
+                self.checkpoint,
             )
         except Exception as e:
             self.get_logger().error(f"{e}")

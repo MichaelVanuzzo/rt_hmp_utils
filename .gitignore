@@ -5,4 +5,4 @@ __pycache__
 rt_hmp_utils/visualize/*.npy
 
 # checkpoints in the model_config subfolders
-rt_hmp_utils/model_config/*/*.pt
+resource/model_config/*/*.pt

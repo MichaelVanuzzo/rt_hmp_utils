@@ -15,7 +15,7 @@ def generate_launch_description():
                     {"prediction_frames": 25},
                     {"hmp_model": "HRI"},
                     {
-                        "config_file": "~/rt_ws/src/rt_hmp_utils/rt_hmp_utils/model_config/HRI/config_amass.yaml"
+                        "config_file": "~/rt_ws/src/rt_hmp_utils/resource/model_config/HRI/config_amass.yaml"
                     },
                     {
                         "checkpoint": "~/rt_ws/src/rt_hmp_utils/rt_hmp_utils/hmp_models/HRI/checkpoint/pretrained/amass_3d_in50_out25_dctn30/ckpt_best.pth.tar"

@@ -15,10 +15,10 @@ def generate_launch_description():
                     {"prediction_frames": 25},
                     {"hmp_model": "PVRED"},
                     {
-                        "config_file": "~/rt_ws/src/rt_hmp_utils/rt_hmp_utils/model_config/PVRED/config_h36m.yaml"
+                        "config_file": "~/rt_ws/src/rt_hmp_utils/resource/model_config/PVRED/config_h36m.yaml"
                     },
                     {
-                        "checkpoint": "~/rt_ws/src/rt_hmp_utils/rt_hmp_utils/model_config/PVRED/2023_10_16_16_59_55_h36m_epoch_4200_err_08713835.pt"
+                        "checkpoint": "~/rt_ws/src/rt_hmp_utils/resource/model_config/PVRED/2023_10_16_16_59_55_h36m_epoch_4200_err_08713835.pt"
                     },
                     {"save_prediction": 75},
                     {

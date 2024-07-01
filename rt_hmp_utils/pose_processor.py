@@ -237,40 +237,21 @@ class PoseProcessor(Node):
 
         # load the correct processor
         self.get_logger().info(f"Loading {hmp_model.name} model")
+
+        processors = {
+            self.HmpModels.DMGNN: DmgnnProcessor,
+            self.HmpModels.HRI: HriProcessor,
+            self.HmpModels.PVRED: PvredProcessor,
+            self.HmpModels.ZERO: ZeroVelocityProcessor,
+        }
+
         try:
-            if hmp_model == self.HmpModels.DMGNN:
-                return DmgnnProcessor(
-                    self.past_frames,
-                    self.prediction_frames,
-                    config_file,
-                    checkpoint,
-                )
-            elif hmp_model == self.HmpModels.HRI:
-                return HriProcessor(
-                    self.past_frames,
-                    self.prediction_frames,
-                    config_file,
-                    checkpoint,
-                )
-            elif hmp_model == self.HmpModels.PVRED:
-                return PvredProcessor(
-                    self.past_frames,
-                    self.prediction_frames,
-                    config_file,
-                    checkpoint,
-                )
-            elif hmp_model == self.HmpModels.ZERO:
-                return ZeroVelocityProcessor(
-                    self.past_frames,
-                    self.prediction_frames,
-                    config_file,
-                    checkpoint,
-                )
-            else:
-                self.get_logger().error(
-                    f"How did you get here? :-) Here's your error: Invalid HMP model: {hmp_model.name}"
-                )
-                sys.exit()
+            return processors[hmp_model](
+                self.past_frames,
+                self.prediction_frames,
+                config_file,
+                checkpoint,
+            )
         except Exception as e:
             self.get_logger().error(f"{e}")
             sys.exit()

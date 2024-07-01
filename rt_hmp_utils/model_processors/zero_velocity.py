@@ -4,6 +4,8 @@ import numpy as np
 from typing import Optional
 from .base_processor import BaseProcessor
 
+import yaml
+import argparse
 
 class ZeroVelocityProcessor(BaseProcessor):
 
@@ -14,7 +16,15 @@ class ZeroVelocityProcessor(BaseProcessor):
         config_file_path: str,
         checkpoint_file_path: str,
     ) -> None:
-        self.prediction_frames = prediction_frames
+
+        # Load the config file
+        with open(config_file_path, "r") as f:
+            yaml_args = yaml.safe_load(f)
+
+        # Parse the arguments
+        args = argparse.Namespace(**yaml_args)
+
+        self.prediction_frames = args.output_frames
 
     def process(
         self,

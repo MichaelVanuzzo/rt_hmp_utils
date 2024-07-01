@@ -30,6 +30,7 @@ class BaseProcessor(ABC):
     @abstractmethod
     def process(
         self,
+        body_model_type: str,
         rots: np.ndarray,
         trans: Optional[np.ndarray] = None,
     ) -> tuple[np.ndarray, Optional[np.ndarray]]:
@@ -38,6 +39,7 @@ class BaseProcessor(ABC):
 
         ---
         ### Args:
+        - `body_model_type` (str): body model type of the passed rots and trans.
         - `rots` (np.ndarray): array of shape (num_frames, num_joints, 3) representing the rotations of each joint.
         - `trans` (np.ndarray): optional array of shape (num_frames, 1, 3) representing the translations.
 

@@ -18,6 +18,7 @@ class ZeroVelocityProcessor(BaseProcessor):
 
     def process(
         self,
+        body_model_type: str,
         rots: np.ndarray,
         trans: Optional[np.ndarray] = None,
     ) -> tuple[np.ndarray, Optional[np.ndarray]]:

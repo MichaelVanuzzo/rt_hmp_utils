@@ -4,7 +4,6 @@ import numpy as np
 from typing import Optional
 from .base_processor import BaseProcessor
 
-import sys
 import yaml
 import argparse
 import torch
@@ -32,11 +31,11 @@ class HriProcessor(BaseProcessor):
 
         # check that input_n and output_n are consistent with the ROS parameters
         if self.args.input_n != past_frames:
-            sys.exit(
+            raise Exception(
                 "The input_n parameter in the config file must match the past_frames parameter."
             )
         if self.args.output_n != prediction_frames:
-            sys.exit(
+            raise Exception(
                 "The output_n parameter in the config file must match the prediction_frames parameter."
             )
 
@@ -85,9 +84,16 @@ class HriProcessor(BaseProcessor):
 
     def process(
         self,
+        body_model_type: str,
         rots: np.ndarray,
         trans: Optional[np.ndarray] = None,
     ) -> tuple[np.ndarray, Optional[np.ndarray]]:
+
+        # check that the body model type is consistent with the model's type
+        if body_model_type != self.args.body_model_type:
+            raise Exception(
+                f"Body model type '{body_model_type}' does not match the model's type '{self.args.body_model_type}'."
+            )
 
         # preliminary operations, different for the various model types
         if self.args.body_model_type == "h36m":

@@ -4,7 +4,6 @@ import numpy as np
 from typing import Optional
 from .base_processor import BaseProcessor
 
-import sys
 import yaml
 import argparse
 import torch
@@ -21,7 +20,6 @@ class PvredProcessor(BaseProcessor):
         checkpoint_file_path: str,
     ) -> None:
 
-
         # Load the config file
         with open(config_file_path, "r") as f:
             yaml_args = yaml.safe_load(f)
@@ -31,16 +29,18 @@ class PvredProcessor(BaseProcessor):
 
         if args.dataset == "h36m":
             args.num_joint = args.num_joint_h36m
+            self.body_model_type = "h36m"
         elif args.dataset == "amass":
             args.num_joint = args.num_joint_amass
+            self.body_model_type = "smpl"
 
         # check that args.source_seq_len and args.target_seq_len are consistent with the ROS parameters
         if args.source_seq_len != past_frames:
-            sys.exit(
+            raise Exception(
                 "The source_seq_len parameter in the config file must match the past_frames parameter."
             )
         if args.target_seq_len != prediction_frames:
-            sys.exit(
+            raise Exception(
                 "The target_seq_len parameter in the config file must match the prediction_frames parameter."
             )
 
@@ -76,9 +76,16 @@ class PvredProcessor(BaseProcessor):
 
     def process(
         self,
+        body_model_type: str,
         rots: np.ndarray,
         trans: Optional[np.ndarray] = None,
     ) -> tuple[np.ndarray, Optional[np.ndarray]]:
+
+        # check that the body model type is consistent with the model's type
+        if body_model_type != self.body_model_type:
+            raise Exception(
+                f"Body model type '{body_model_type}' does not match the model's type '{self.body_model_type}'."
+            )
 
         # Create the target, it is necessary for the pvred model, but the actual content is not used
         target = np.zeros((self.prediction_frames + 1, self.args.num_joint, 3))

@@ -176,7 +176,13 @@ class PoseProcessor(Node):
 
         # process the buffers with the hmp model
         start_time = time.time()
-        predicted_rots, predicted_trans = self.processor.process(self.rots, self.trans)
+        try:
+            predicted_rots, predicted_trans = self.processor.process(
+                self.body_model_type, self.rots, self.trans
+            )
+        except Exception as e:
+            self.get_logger().error(f"{e}")
+            return
         end_time = time.time()
         process_time = (end_time - start_time) * 1000
         process_fps = 1000 / process_time
@@ -231,38 +237,42 @@ class PoseProcessor(Node):
 
         # load the correct processor
         self.get_logger().info(f"Loading {hmp_model.name} model")
-        if hmp_model == self.HmpModels.DMGNN:
-            return DmgnnProcessor(
-                self.past_frames,
-                self.prediction_frames,
-                config_file,
-                checkpoint,
-            )
-        elif hmp_model == self.HmpModels.HRI:
-            return HriProcessor(
-                self.past_frames,
-                self.prediction_frames,
-                config_file,
-                checkpoint,
-            )
-        elif hmp_model == self.HmpModels.PVRED:
-            return PvredProcessor(
-                self.past_frames,
-                self.prediction_frames,
-                config_file,
-                checkpoint,
-            )
-        elif hmp_model == self.HmpModels.ZERO:
-            return ZeroVelocityProcessor(
-                self.past_frames,
-                self.prediction_frames,
-                config_file,
-                checkpoint,
-            )
-        else:
-            self.get_logger().error(
-                f"How did you get here? :-) Here's your error: Invalid HMP model: {hmp_model.name}"
-            )
+        try:
+            if hmp_model == self.HmpModels.DMGNN:
+                return DmgnnProcessor(
+                    self.past_frames,
+                    self.prediction_frames,
+                    config_file,
+                    checkpoint,
+                )
+            elif hmp_model == self.HmpModels.HRI:
+                return HriProcessor(
+                    self.past_frames,
+                    self.prediction_frames,
+                    config_file,
+                    checkpoint,
+                )
+            elif hmp_model == self.HmpModels.PVRED:
+                return PvredProcessor(
+                    self.past_frames,
+                    self.prediction_frames,
+                    config_file,
+                    checkpoint,
+                )
+            elif hmp_model == self.HmpModels.ZERO:
+                return ZeroVelocityProcessor(
+                    self.past_frames,
+                    self.prediction_frames,
+                    config_file,
+                    checkpoint,
+                )
+            else:
+                self.get_logger().error(
+                    f"How did you get here? :-) Here's your error: Invalid HMP model: {hmp_model.name}"
+                )
+                sys.exit()
+        except Exception as e:
+            self.get_logger().error(f"{e}")
             sys.exit()
 
     def save_prediction_npy(self, predicted_rots: np.ndarray) -> None:

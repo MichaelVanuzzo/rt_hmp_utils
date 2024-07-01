@@ -212,10 +212,8 @@ class PoseProcessor(Node):
 
         try:
             return processors[hmp_model](
-                self.past_frames,
-                self.prediction_frames,
-                self.config_file,
-                self.checkpoint,
+                config_file_path=self.config_file,
+                checkpoint_file_path=self.checkpoint,
             )
         except Exception as e:
             self.get_logger().error(f"{e}")

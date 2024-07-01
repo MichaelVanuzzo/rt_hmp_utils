@@ -10,8 +10,6 @@ class BaseProcessor(ABC):
     @abstractmethod
     def __init__(
         self,
-        past_frames: int,
-        prediction_frames: int,
         config_file_path: str,
         checkpoint_file_path: str,
     ) -> None:
@@ -20,8 +18,6 @@ class BaseProcessor(ABC):
 
         ---
         ### Args:
-        - `past_frames` (int): number of frames to process in the hmp model.
-        - `prediction_frames` (int): number of frames to predict in the hmp model.
         - `config_file_path` (str): path to the config file.
         - `checkpoint_file_path` (str): path to the checkpoint file.
         """

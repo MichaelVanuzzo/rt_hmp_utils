@@ -11,8 +11,6 @@ class ZeroVelocityProcessor(BaseProcessor):
 
     def __init__(
         self,
-        past_frames: int,
-        prediction_frames: int,
         config_file_path: str,
         checkpoint_file_path: str,
     ) -> None:
@@ -22,9 +20,7 @@ class ZeroVelocityProcessor(BaseProcessor):
             yaml_args = yaml.safe_load(f)
 
         # Parse the arguments
-        args = argparse.Namespace(**yaml_args)
-
-        self.prediction_frames = args.output_frames
+        self.args = argparse.Namespace(**yaml_args)
 
     def process(
         self,
@@ -37,8 +33,8 @@ class ZeroVelocityProcessor(BaseProcessor):
         last_frame_rots = np.expand_dims(rots[-1], axis=0)
         last_frame_trans = np.expand_dims(trans[-1], axis=0)
 
-        # repeat the last frame rots and trans, final shape: (prediction_frames, num_joints, 3)
-        predicted_rots = np.repeat(last_frame_rots, self.prediction_frames, axis=0)
-        predicted_trans = np.repeat(last_frame_trans, self.prediction_frames, axis=0)
+        # repeat the last frame rots and trans, final shape: (output_frames, num_joints, 3)
+        predicted_rots = np.repeat(last_frame_rots, self.args.output_frames, axis=0)
+        predicted_trans = np.repeat(last_frame_trans, self.args.output_frames, axis=0)
 
         return predicted_rots, predicted_trans

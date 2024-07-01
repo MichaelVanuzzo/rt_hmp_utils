@@ -16,8 +16,6 @@ class HriProcessor(BaseProcessor):
 
     def __init__(
         self,
-        past_frames: int,
-        prediction_frames: int,
         config_file_path: str,
         checkpoint_file_path: str,
     ) -> None:
@@ -28,16 +26,6 @@ class HriProcessor(BaseProcessor):
 
         # Parse the arguments
         self.args = argparse.Namespace(**yaml_args)
-
-        # check that input_n and output_n are consistent with the ROS parameters
-        if self.args.input_n != past_frames:
-            raise Exception(
-                "The input_n parameter in the config file must match the past_frames parameter."
-            )
-        if self.args.output_n != prediction_frames:
-            raise Exception(
-                "The output_n parameter in the config file must match the prediction_frames parameter."
-            )
 
         # Initialize the model
         self.model = AttModel(

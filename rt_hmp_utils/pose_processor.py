@@ -35,14 +35,14 @@ class PoseProcessor(Node):
             namespace="",
             parameters=[
                 (
-                    "past_frames",
+                    "input_frames",
                     50,
-                    PD(description="number of frames to process in the hmp model"),
+                    PD(description="number of frames processed by the hmp model"),
                 ),
                 (
-                    "prediction_frames",
+                    "output_frames",
                     25,
-                    PD(description="number of frames to predict in the hmp model"),
+                    PD(description="number of frames produced by the hmp model"),
                 ),
                 (
                     "hmp_model",
@@ -65,7 +65,7 @@ class PoseProcessor(Node):
                     "save_prediction",
                     -1,
                     PD(
-                        description="if set, a prediction will be saved from (save_prediction-past_frames) to (save_prediction+prediction_frames) in a .npy file"
+                        description="if set, a prediction will be saved from (save_prediction-input_frames) to (save_prediction+output_frames) in a .npy file"
                     ),
                 ),
                 (
@@ -98,8 +98,8 @@ class PoseProcessor(Node):
         self.checkpoint = os.path.expanduser(self.get_parameter("checkpoint").value)
 
         # other initializations
-        self.past_frames = self.get_parameter("past_frames").value
-        self.prediction_frames = self.get_parameter("prediction_frames").value
+        self.input_frames = self.get_parameter("input_frames").value
+        self.output_frames = self.get_parameter("output_frames").value
         self.hmp_model = self.HmpModels[self.get_parameter("hmp_model").value]
         self.processor = self.get_processor(self.hmp_model)
         self.rots = None
@@ -124,12 +124,10 @@ class PoseProcessor(Node):
         # set body model type
         self.body_model_type = msg.body_model_type
 
-        # TODO: create buffers as torch tensors instead of numpy arrays to improve efficiency
-
         # create buffers if not initialized
         if self.rots is None or self.trans is None:
-            self.rots = np.zeros((self.past_frames, msg.num_joints, 3))
-            self.trans = np.zeros((self.past_frames, 1, 3))
+            self.rots = np.zeros((self.input_frames, msg.num_joints, 3))
+            self.trans = np.zeros((self.input_frames, 1, 3))
 
         # shift the buffers back by one
         self.rots = np.roll(self.rots, -1, axis=0)
@@ -140,7 +138,7 @@ class PoseProcessor(Node):
         self.trans[-1, :, :] = np.array([msg.trans.x, msg.trans.y, msg.trans.z])
 
         # check if the buffers are full
-        if self.total_frames < self.past_frames:
+        if self.total_frames < self.input_frames:
             return
 
         # process the buffers with the hmp model
@@ -164,7 +162,7 @@ class PoseProcessor(Node):
 
         # save prediction according to the save_prediction parameter
         if (
-            self.save_prediction > self.past_frames
+            self.save_prediction > self.input_frames
             and self.total_frames == self.save_prediction
         ):
             self.save_prediction_npy(predicted_rots)
@@ -241,7 +239,7 @@ class PoseProcessor(Node):
         # save the sequence
         np.save(save_path, saved_sequence)
         self.get_logger().warning(
-            f"""Saved sequence [{self.total_frames-self.past_frames}:{self.total_frames}->{self.total_frames+self.prediction_frames}] to {save_path}"""
+            f"""Saved sequence [{self.total_frames-self.input_frames}:{self.total_frames}->{self.total_frames+self.output_frames}] to {save_path}"""
         )
 
 

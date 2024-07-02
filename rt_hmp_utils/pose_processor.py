@@ -8,7 +8,7 @@ from rclpy.qos import QoSProfile, QoSReliabilityPolicy, QoSHistoryPolicy
 import os, sys, time
 import numpy as np
 from enum import Enum
-from rt_hmp_interfaces.msg import Pose
+from rt_hmp_interfaces.msg import Pose, PoseSeq
 
 from .model_processors import *
 
@@ -34,6 +34,11 @@ class PoseProcessor(Node):
         self.declare_parameters(
             namespace="",
             parameters=[
+                (
+                    "processor_framerate",
+                    10,
+                    PD(description="framerate at which the processor runs"),
+                ),
                 (
                     "hmp_model",
                     "PVRED",
@@ -77,11 +82,23 @@ class PoseProcessor(Node):
         # create subscription
         self.subscription = self.create_subscription(
             msg_type=Pose,
-            topic="pose_topic",
-            callback=self.pose_processor_callback,
+            topic="pose",
+            callback=self.pose_msg_callback,
             qos_profile=qos_profile,
         )
         self.subscription  # prevent unused variable warning
+
+        # create publisher
+        self.publisher = self.create_publisher(
+            msg_type=PoseSeq, topic="pose_seq", qos_profile=QoSProfile(depth=10)
+        )
+
+        # create timer for processing
+        self.processor_framerate = self.get_parameter("processor_framerate").value
+        self.frame_interval = 1.0 / self.processor_framerate
+        self.processor_timer = self.create_timer(
+            self.frame_interval, self.process_frames_callback
+        )
 
         # initialize config file and checkpoint
         self.config_file = os.path.expanduser(self.get_parameter("config_file").value)
@@ -93,18 +110,20 @@ class PoseProcessor(Node):
         self.input_frames, _ = self.processor.get_model_frames()
         self.rots = None
         self.trans = None
+        self.old_total_frames = 0
         self.total_frames = 0
         self.save_prediction = self.get_parameter("save_prediction").value
         self.save_prediction_path = os.path.expanduser(
             self.get_parameter("save_prediction_path").value
         )
+        self.prediction_saved = False
 
         # log initialization complete
         self.get_logger().info(f"Initialization complete.")
 
-    def pose_processor_callback(self, msg: Pose):
+    def pose_msg_callback(self, msg: Pose):
         """
-        Callback function to process Pose messages.
+        Callback function to save Pose messages.
         """
 
         # increment total frames
@@ -126,9 +145,19 @@ class PoseProcessor(Node):
         self.rots[-1, :, :] = np.array(msg.rots.tolist()).reshape(msg.num_joints, 3)
         self.trans[-1, :, :] = np.array([msg.trans.x, msg.trans.y, msg.trans.z])
 
+    def process_frames_callback(self):
+        """
+        Timer callback function to process the received frames and publish a PoseSeq message.
+        """
+
         # check if the buffers are full
         if self.total_frames < self.input_frames:
             return
+
+        # check if the total frames have changed
+        if self.total_frames == self.old_total_frames:
+            return
+        self.old_total_frames = self.total_frames
 
         # process the buffers with the hmp model
         start_time = time.time()
@@ -147,14 +176,21 @@ class PoseProcessor(Node):
             f"[{process_time:.0f}ms|{process_fps:.1f}fps] Predicted rots: {predicted_rots.shape}"
         )
 
+        if process_fps < self.processor_framerate:
+            self.get_logger().warning(
+                f"Processor is running slower ({process_fps:.1f}fps) than the set framerate ({self.processor_framerate:.1f}fps)"
+            )
+
         # TODO: publish the prediction
 
         # save prediction according to the save_prediction parameter
         if (
             self.save_prediction > self.input_frames
-            and self.total_frames == self.save_prediction
+            and self.total_frames >= self.save_prediction
+            and not self.prediction_saved
         ):
             self.save_prediction_npy(predicted_rots)
+            self.prediction_saved = True
 
     def get_processor(self, hmp_model: HmpModels) -> BaseProcessor:
         """

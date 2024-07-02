@@ -4,6 +4,7 @@ import os, sys
 import rclpy
 from rclpy.node import Node
 from rcl_interfaces.msg import ParameterDescriptor as PD
+from rclpy.qos import QoSProfile
 
 from rt_hmp_interfaces.msg import Pose
 from hmp_utils import MocapLoader, MocapData, H36MConstants, SmplConstants
@@ -46,7 +47,7 @@ class PosePublisher(Node):
 
         # create publisher
         self.publisher = self.create_publisher(
-            msg_type=Pose, topic="pose_topic", qos_profile=10
+            msg_type=Pose, topic="pose", qos_profile=QoSProfile(depth=10)
         )
 
         # create timer

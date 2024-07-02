@@ -11,6 +11,7 @@ def generate_launch_description():
                 name="hri_amass_pose_processor",
                 output="screen",
                 parameters=[
+                    {"processor_framerate": 10},
                     {"hmp_model": "HRI"},
                     {
                         "config_file": "~/rt_ws/src/rt_hmp_utils/resource/model_config/HRI/config_amass.yaml"

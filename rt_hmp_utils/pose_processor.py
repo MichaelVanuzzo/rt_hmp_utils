@@ -40,11 +40,6 @@ class PoseProcessor(Node):
                     PD(description="number of frames processed by the hmp model"),
                 ),
                 (
-                    "output_frames",
-                    25,
-                    PD(description="number of frames produced by the hmp model"),
-                ),
-                (
                     "hmp_model",
                     "PVRED",
                     PD(
@@ -99,7 +94,6 @@ class PoseProcessor(Node):
 
         # other initializations
         self.input_frames = self.get_parameter("input_frames").value
-        self.output_frames = self.get_parameter("output_frames").value
         self.hmp_model = self.HmpModels[self.get_parameter("hmp_model").value]
         self.processor = self.get_processor(self.hmp_model)
         self.rots = None
@@ -227,7 +221,7 @@ class PoseProcessor(Node):
         """
 
         # concatenate the rots and predicted_rots
-        saved_sequence = np.concatenate((self.rots, predicted_rots), axis=0)
+        saved_sequence: np.ndarray = np.concatenate((self.rots, predicted_rots), axis=0)
 
         # create the save directory if it does not exist
         os.makedirs(self.save_prediction_path, exist_ok=True)
@@ -238,8 +232,10 @@ class PoseProcessor(Node):
 
         # save the sequence
         np.save(save_path, saved_sequence)
+        sequence_start = self.total_frames - self.input_frames
+        sequence_end = sequence_start + saved_sequence.shape[0]
         self.get_logger().warning(
-            f"""Saved sequence [{self.total_frames-self.input_frames}:{self.total_frames}->{self.total_frames+self.output_frames}] to {save_path}"""
+            f"""Saved sequence [{sequence_start}:{self.total_frames}->{sequence_end}] to {save_path}"""
         )
 
 

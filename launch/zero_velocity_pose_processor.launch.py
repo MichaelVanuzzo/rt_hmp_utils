@@ -12,7 +12,6 @@ def generate_launch_description():
                 output="screen",
                 parameters=[
                     {"input_frames": 50},
-                    {"output_frames": 25},
                     {"hmp_model": "ZERO"},
                     {
                         "config_file": "~/rt_ws/src/rt_hmp_utils/resource/model_config/ZERO/config.yaml"

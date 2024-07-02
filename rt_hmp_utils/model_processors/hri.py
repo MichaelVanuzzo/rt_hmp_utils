@@ -83,6 +83,12 @@ class HriProcessor(BaseProcessor):
                 f"Body model type '{body_model_type}' does not match the model's type '{self.args.body_model_type}'."
             )
 
+        # check number of input frames
+        if rots.shape[0] != self.args.input_n:
+            raise ValueError(
+                f"The number of input frames ({rots.shape[0]}) does not match the value in the config file ({self.args.input_n})."
+            )
+
         # preliminary operations, different for the various model types
         if self.args.body_model_type == "h36m":
             # add translation to reach 99 dim

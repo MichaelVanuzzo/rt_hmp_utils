@@ -73,6 +73,12 @@ class PvredProcessor(BaseProcessor):
                 f"Body model type '{body_model_type}' does not match the model's type '{self.body_model_type}'."
             )
 
+        # check number of input frames
+        if rots.shape[0] != self.args.source_seq_len:
+            raise ValueError(
+                f"The number of input frames ({rots.shape[0]}) does not match the value in the config file ({self.args.source_seq_len})."
+            )
+
         # Create the target, it is necessary for the pvred model, but the actual content is not used
         target = np.zeros((self.args.target_seq_len + 1, self.args.num_joint, 3))
 

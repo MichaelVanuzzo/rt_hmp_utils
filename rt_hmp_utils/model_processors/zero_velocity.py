@@ -29,6 +29,12 @@ class ZeroVelocityProcessor(BaseProcessor):
         trans: Optional[np.ndarray] = None,
     ) -> tuple[np.ndarray, Optional[np.ndarray]]:
 
+        # check number of input frames
+        if rots.shape[0] != self.args.input_frames:
+            raise ValueError(
+                f"The number of input frames ({rots.shape[0]}) does not match the value in the config file ({self.args.input_frames})."
+            )
+
         # get the last frame rots and trans in the shape (1, num_joints, 3)
         last_frame_rots = np.expand_dims(rots[-1], axis=0)
         last_frame_trans = np.expand_dims(trans[-1], axis=0)

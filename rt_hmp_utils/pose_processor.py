@@ -35,11 +35,6 @@ class PoseProcessor(Node):
             namespace="",
             parameters=[
                 (
-                    "input_frames",
-                    50,
-                    PD(description="number of frames processed by the hmp model"),
-                ),
-                (
                     "hmp_model",
                     "PVRED",
                     PD(
@@ -93,9 +88,9 @@ class PoseProcessor(Node):
         self.checkpoint = os.path.expanduser(self.get_parameter("checkpoint").value)
 
         # other initializations
-        self.input_frames = self.get_parameter("input_frames").value
         self.hmp_model = self.HmpModels[self.get_parameter("hmp_model").value]
         self.processor = self.get_processor(self.hmp_model)
+        self.input_frames, _ = self.processor.get_model_frames()
         self.rots = None
         self.trans = None
         self.total_frames = 0

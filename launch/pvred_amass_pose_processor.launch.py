@@ -11,7 +11,6 @@ def generate_launch_description():
                 name="pvred_amass_pose_processor",
                 output="screen",
                 parameters=[
-                    {"input_frames": 50},
                     {"hmp_model": "PVRED"},
                     {
                         "config_file": "~/rt_ws/src/rt_hmp_utils/resource/model_config/PVRED/config_amass_25.yaml"

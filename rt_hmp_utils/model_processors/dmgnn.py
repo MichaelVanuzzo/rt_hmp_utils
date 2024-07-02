@@ -21,3 +21,6 @@ class DmgnnProcessor(BaseProcessor):
         trans: Optional[np.ndarray] = None,
     ) -> tuple[np.ndarray, Optional[np.ndarray]]:
         pass
+
+    def get_model_frames(self) -> tuple[int, int]:
+        pass

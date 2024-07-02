@@ -45,3 +45,14 @@ class BaseProcessor(ABC):
             Predicted rotations and translations if `trans` was provided and the model supports it.
         """
         pass
+
+    @abstractmethod
+    def get_model_frames(self) -> tuple[int, int]:
+        """
+        Get the number of input and output frames of the model.
+
+        ---
+        ### Returns:
+        - `input_frames`, `output_frames` (tuple[int, int]): Number of input and output frames of the model.
+        """
+        pass

@@ -44,3 +44,6 @@ class ZeroVelocityProcessor(BaseProcessor):
         predicted_trans = np.repeat(last_frame_trans, self.args.output_frames, axis=0)
 
         return predicted_rots, predicted_trans
+
+    def get_model_frames(self) -> tuple[int, int]:
+        return self.args.input_frames, self.args.output_frames

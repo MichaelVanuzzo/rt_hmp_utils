@@ -155,3 +155,6 @@ class HriProcessor(BaseProcessor):
             prediction /= 1000
 
         return prediction, None
+
+    def get_model_frames(self) -> tuple[int, int]:
+        return self.args.input_n, self.args.output_n

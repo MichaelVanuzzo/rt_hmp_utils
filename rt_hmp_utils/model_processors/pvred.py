@@ -111,3 +111,6 @@ class PvredProcessor(BaseProcessor):
             )
 
         return predicted_rots, None
+
+    def get_model_frames(self) -> tuple[int, int]:
+        return self.args.source_seq_len, self.args.target_seq_len

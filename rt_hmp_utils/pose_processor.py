@@ -7,10 +7,10 @@ from rclpy.qos import QoSProfile, QoSReliabilityPolicy, QoSHistoryPolicy
 
 import os, sys, time
 import numpy as np
-from enum import Enum
 from rt_hmp_interfaces.msg import Pose, PoseSeq
 
-from .model_processors import *
+from .model_processors import BaseProcessor
+from .hmp_models_enum import HmpModels
 
 # enable colorized output for ROS2
 os.environ["RCUTILS_COLORIZED_OUTPUT"] = "1"
@@ -20,11 +20,6 @@ class PoseProcessor(Node):
     """
     ROS2 node to process Pose messages.
     """
-    class HmpModels(Enum):
-        DMGNN = "DMGNN"
-        HRI = "HRI"
-        PVRED = "PVRED"
-        ZERO = "ZERO"
 
     def __init__(self):
         super().__init__("pose_processor")
@@ -43,7 +38,7 @@ class PoseProcessor(Node):
                     "hmp_model",
                     "PVRED",
                     PD(
-                        description=f"hmp model to use among {[model.name for model in self.HmpModels]}",
+                        description=f"hmp model to use among {[model.name for model in HmpModels]}",
                     ),
                 ),
                 (
@@ -97,7 +92,7 @@ class PoseProcessor(Node):
 
         # other initializations
         self.config_file = os.path.expanduser(self.get_parameter("config_file").value)
-        self.hmp_model = self.HmpModels[self.get_parameter("hmp_model").value]
+        self.hmp_model = HmpModels[self.get_parameter("hmp_model").value]
         self.processor = self.get_processor(self.hmp_model)
         self.input_frames, _ = self.processor.get_model_frames()
         self.rots = None
@@ -199,7 +194,7 @@ class PoseProcessor(Node):
         """
 
         # check if the model is recognized
-        if hmp_model not in self.HmpModels:
+        if hmp_model not in HmpModels:
             self.get_logger().error(f"Invalid HMP model: {hmp_model.name}")
             sys.exit()
 
@@ -210,18 +205,10 @@ class PoseProcessor(Node):
             )
             sys.exit()
 
-        # load the correct processor
+        # load the processor
         self.get_logger().info(f"Loading {hmp_model.name} model")
-
-        processors = {
-            self.HmpModels.DMGNN: DmgnnProcessor,
-            self.HmpModels.HRI: HriProcessor,
-            self.HmpModels.PVRED: PvredProcessor,
-            self.HmpModels.ZERO: ZeroVelocityProcessor,
-        }
-
         try:
-            return processors[hmp_model](self.config_file)
+            return hmp_model.processor()(self.config_file)
         except Exception as e:
             self.get_logger().error(f"{e}")
             sys.exit()

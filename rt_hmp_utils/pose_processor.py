@@ -204,7 +204,7 @@ class PoseProcessor(Node):
             sys.exit()
 
         # check if the config_file exists
-        if not os.path.exists(self.config_file) and hmp_model != self.HmpModels.ZERO:
+        if not os.path.exists(self.config_file):
             self.get_logger().error(
                 f"{hmp_model.name} config file not found: {self.config_file}"
             )

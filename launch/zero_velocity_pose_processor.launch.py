@@ -11,7 +11,7 @@ def generate_launch_description():
                 name="zero_velocity_pose_processor",
                 output="screen",
                 parameters=[
-                    {"processor_framerate": 10},
+                    {"processor_framerate": 25},
                     {"hmp_model": "ZERO"},
                     {
                         "config_file": "~/rt_ws/src/rt_hmp_utils/resource/model_config/ZERO/config.yaml"

@@ -11,7 +11,6 @@ class BaseProcessor(ABC):
     def __init__(
         self,
         config_file_path: str,
-        checkpoint_file_path: str,
     ) -> None:
         """
         Initialize the model's processor.
@@ -19,7 +18,6 @@ class BaseProcessor(ABC):
         ---
         ### Args:
         - `config_file_path` (str): path to the config file.
-        - `checkpoint_file_path` (str): path to the checkpoint file.
         """
         pass
 

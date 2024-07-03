@@ -52,11 +52,6 @@ class PoseProcessor(Node):
                     PD(description="path to the config file"),
                 ),
                 (
-                    "checkpoint",
-                    "",
-                    PD(description="path to the checkpoint file"),
-                ),
-                (
                     "save_prediction",
                     -1,
                     PD(
@@ -100,11 +95,8 @@ class PoseProcessor(Node):
             self.frame_interval, self.process_frames_callback
         )
 
-        # initialize config file and checkpoint
-        self.config_file = os.path.expanduser(self.get_parameter("config_file").value)
-        self.checkpoint = os.path.expanduser(self.get_parameter("checkpoint").value)
-
         # other initializations
+        self.config_file = os.path.expanduser(self.get_parameter("config_file").value)
         self.hmp_model = self.HmpModels[self.get_parameter("hmp_model").value]
         self.processor = self.get_processor(self.hmp_model)
         self.input_frames, _ = self.processor.get_model_frames()
@@ -195,7 +187,7 @@ class PoseProcessor(Node):
     def get_processor(self, hmp_model: HmpModels) -> BaseProcessor:
         """
         Return the correct HMP model processor. Throws an error if the model is not recognized
-        or the config/checkpoint files are not found.
+        or the config files is not found.
 
         ---
         ### Args:
@@ -211,15 +203,10 @@ class PoseProcessor(Node):
             self.get_logger().error(f"Invalid HMP model: {hmp_model.name}")
             sys.exit()
 
-        # check if the config_file and checkpoint exist
+        # check if the config_file exists
         if not os.path.exists(self.config_file) and hmp_model != self.HmpModels.ZERO:
             self.get_logger().error(
                 f"{hmp_model.name} config file not found: {self.config_file}"
-            )
-            sys.exit()
-        if not os.path.exists(self.checkpoint) and hmp_model != self.HmpModels.ZERO:
-            self.get_logger().error(
-                f"{hmp_model.name} checkpoint file not found: {self.checkpoint}"
             )
             sys.exit()
 
@@ -234,10 +221,7 @@ class PoseProcessor(Node):
         }
 
         try:
-            return processors[hmp_model](
-                config_file_path=self.config_file,
-                checkpoint_file_path=self.checkpoint,
-            )
+            return processors[hmp_model](self.config_file)
         except Exception as e:
             self.get_logger().error(f"{e}")
             sys.exit()

@@ -4,6 +4,7 @@ import numpy as np
 from typing import Optional
 from .base_processor import BaseProcessor
 
+import os
 import yaml
 import argparse
 import torch
@@ -17,7 +18,6 @@ class HriProcessor(BaseProcessor):
     def __init__(
         self,
         config_file_path: str,
-        checkpoint_file_path: str,
     ) -> None:
 
         # Load the config file
@@ -44,7 +44,14 @@ class HriProcessor(BaseProcessor):
         self.model.cuda()
 
         # Load the checkpoint
-        checkpoint = torch.load(checkpoint_file_path)
+        self.args.checkpoint = os.path.expanduser(
+            os.path.join(self.args.checkpoint_dir, self.args.checkpoint_file)
+        )
+        if not os.path.exists(self.args.checkpoint):
+            raise FileNotFoundError(
+                f"Checkpoint file not found: {self.args.checkpoint}"
+            )
+        checkpoint = torch.load(self.args.checkpoint)
         self.model.load_state_dict(checkpoint["state_dict"])
 
         # Use 'module' for amass (needed because of DataParallel)

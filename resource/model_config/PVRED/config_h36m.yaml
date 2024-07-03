@@ -26,5 +26,5 @@ gamma: 0.0
 num_max_epoch: 5000
 step_size: 30000
 checkpoint_epoch_step: 16
-checkpoint_file: 2023_11_26_01_36_10_h36m_log-file_log_h36m-correct_save-16-epoch_epoch_3615_err_08655032
-checkpoint_dir: pt_pvr/checkpoint/best
+checkpoint_file: 2023_10_16_16_59_55_h36m_epoch_4200_err_08713835.pt
+checkpoint_dir: ~/rt_ws/src/rt_hmp_utils/resource/model_config/PVRED

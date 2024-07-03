@@ -16,9 +16,6 @@ def generate_launch_description():
                     {
                         "config_file": "~/rt_ws/src/rt_hmp_utils/resource/model_config/PVRED/config_h36m.yaml"
                     },
-                    {
-                        "checkpoint": "~/rt_ws/src/rt_hmp_utils/resource/model_config/PVRED/2023_10_16_16_59_55_h36m_epoch_4200_err_08713835.pt"
-                    },
                     {"save_prediction": 75},
                     {
                         "save_prediction_path": "~/rt_ws/src/rt_hmp_utils/rt_hmp_utils/visualize"

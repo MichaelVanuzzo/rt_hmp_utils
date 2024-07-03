@@ -12,7 +12,6 @@ class ZeroVelocityProcessor(BaseProcessor):
     def __init__(
         self,
         config_file_path: str,
-        checkpoint_file_path: str,
     ) -> None:
 
         # Load the config file

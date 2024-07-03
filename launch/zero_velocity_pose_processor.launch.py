@@ -16,7 +16,6 @@ def generate_launch_description():
                     {
                         "config_file": "~/rt_ws/src/rt_hmp_utils/resource/model_config/ZERO/config.yaml"
                     },
-                    {"checkpoint": ""},
                     {"save_prediction": 75},
                     {
                         "save_prediction_path": "~/rt_ws/src/rt_hmp_utils/rt_hmp_utils/visualize"

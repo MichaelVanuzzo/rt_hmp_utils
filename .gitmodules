@@ -4,3 +4,6 @@
 [submodule "rt_hmp_utils/hmp_models/HRI"]
 	path = rt_hmp_utils/hmp_models/HRI
 	url = git@github.com:Human-Pose-Forecasting/HisRepItself.git
+[submodule "rt_hmp_utils/hmp_models/DMGNN"]
+	path = rt_hmp_utils/hmp_models/DMGNN
+	url = git@github.com:Human-Pose-Forecasting/DMGNN.git

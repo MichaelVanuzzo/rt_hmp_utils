@@ -1,12 +1,12 @@
 # rt_hmp_utils
 This is a ROS2 package to run in real-time the `Human Motion Prediction (HMP)` models.
 There are two nodes in this package:
-- `pose_publisher`: this node publishes to the `pose_topic` topic the poses read from a dataset like `h36m` or `amass`.
-- `pose_processor`: this node subscribes to the `pose_topic` topic and processes the poses to predict the future ones.
+- `pose_publisher`: this node publishes to the `pose` topic the poses read from a dataset like `h36m` or `amass`.
+- `pose_processor`: this node subscribes to the `pose` topic and processes the poses to predict the future ones.
 
 ### Implemented HMP models
 - [DMGNN](https://github.com/Human-Pose-Forecasting/DMGNN) (TODO)
-- [HRI](https://github.com/Human-Pose-Forecasting/HisRepItself) (h36m only)
+- [HRI](https://github.com/Human-Pose-Forecasting/HisRepItself)
 - [PVRED](https://github.com/Human-Pose-Forecasting/PVRED)
 - Zero-Velocity
 
@@ -54,6 +54,8 @@ colcon build --symlink-install
 ## Running
 Set the appropriate parameters in the launch files (config files, checkpoints, datasets path, etc.) and follow these steps:
 
+(changing `<pose_processor>` and `<pose_publisher>` with the corresponding launch files names)
+
 ### 1. Open two terminals and source the workspace in both:
 ```bash
 source ~/rt_ws/install/setup.bash
@@ -61,10 +63,10 @@ source ~/rt_ws/install/setup.bash
 
 ### 2. Run the following command in the first terminal:
 ```bash
-ros2 launch rt_hmp_utils pose_processor.launch.py
+ros2 launch rt_hmp_utils <pose_processor>
 ```
 
 ### 3. Run the following command in the second terminal:
 ```bash
-ros2 launch rt_hmp_utils pose_publisher.launch.py
+ros2 launch rt_hmp_utils <pose_publisher>
 ```

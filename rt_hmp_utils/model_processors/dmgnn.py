@@ -48,9 +48,9 @@ class DmgnnProcessor(BaseProcessor):
 
         # TODO: check if this is necessary
         # Initialize the weights
-        self.model.apply(self.weights_init)
+        self.model.apply(self.__weights_init)
 
-        self.parameters_init()
+        self.__parameters_init()
 
         # Load the weights
         weights: OrderedDict[str, torch.Tensor] = torch.load(
@@ -75,7 +75,7 @@ class DmgnnProcessor(BaseProcessor):
         # Set the model to evaluation mode
         self.model.eval()
 
-    def parameters_init(self):
+    def __parameters_init(self):
         """
         Initialize various parameters, see: recognition.py->REC_processor->load_model
         """
@@ -92,16 +92,17 @@ class DmgnnProcessor(BaseProcessor):
             off_diag[key] = np.ones([dim, dim]) - np.eye(dim, dim)
             self.relrec[key] = torch.FloatTensor(
                 np.array(
-                    self.encode_onehot(np.where(off_diag[key])[1]), dtype=np.float32
+                    self.__encode_onehot(np.where(off_diag[key])[1]), dtype=np.float32
                 )
             ).cuda()
             self.relsend[key] = torch.FloatTensor(
                 np.array(
-                    self.encode_onehot(np.where(off_diag[key])[0]), dtype=np.float32
+                    self.__encode_onehot(np.where(off_diag[key])[0]), dtype=np.float32
                 )
             ).cuda()
 
-    def weights_init(self, m):
+    @staticmethod
+    def __weights_init(m):
         """
         Initialize the weights of the model, see: recognition.py->weights_init
         """
@@ -118,7 +119,8 @@ class DmgnnProcessor(BaseProcessor):
             m.weight.data.normal_(1.0, 0.02)
             m.bias.data.fill_(0)
 
-    def encode_onehot(self, labels):
+    @staticmethod
+    def __encode_onehot(labels):
         """
         Encode the labels as one-hot vectors, see: data_tools.py->encode_onehot
         """

@@ -14,7 +14,7 @@ def generate_launch_description():
                     {"processor_framerate": 10},
                     {"hmp_model": "PVRED"},
                     {
-                        "config_file": "~/rt_ws/src/rt_hmp_utils/resource/model_config/PVRED/config_amass_25.yaml"
+                        "config_file": "~/rt_ws/src/rt_hmp_utils/rt_hmp_utils/hmp_models/PVRED/real_time/config_amass.yaml"
                     },
                     {"save_prediction": 75},
                     {

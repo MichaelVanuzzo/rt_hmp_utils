@@ -14,7 +14,7 @@ def generate_launch_description():
                     {"processor_framerate": 3},
                     {"hmp_model": "DMGNN"},
                     {
-                        "config_file": "~/rt_ws/src/rt_hmp_utils/resource/model_config/DMGNN/config_h36m.yaml"
+                        "config_file": "~/rt_ws/src/rt_hmp_utils/rt_hmp_utils/hmp_models/DMGNN/real_time/config_h36m.yaml"
                     },
                     {"save_prediction": 75},
                     {

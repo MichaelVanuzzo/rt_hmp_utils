@@ -14,7 +14,7 @@ def generate_launch_description():
                     {"processor_framerate": 10},
                     {"hmp_model": "HRI"},
                     {
-                        "config_file": "~/rt_ws/src/rt_hmp_utils/resource/model_config/HRI/config_h36m.yaml"
+                        "config_file": "~/rt_ws/src/rt_hmp_utils/rt_hmp_utils/hmp_models/HRI/real_time/config_h36m.yaml"
                     },
                     {"save_prediction": 75},
                     {

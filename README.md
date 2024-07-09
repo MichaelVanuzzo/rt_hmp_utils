@@ -14,6 +14,7 @@ There are two nodes in this package:
 - [Dependencies](#dependencies)
 - [Getting started](#getting-started)
 - [Running](#running)
+- [Adding a new HMP model](#adding-a-new-hmp-model)
 
 ## Dependencies
 Follow these [instructions](https://github.com/Human-Pose-Forecasting/hmp_utils#package-install) to install `hmp_utils`.
@@ -70,3 +71,16 @@ ros2 launch rt_hmp_utils <pose_processor>
 ```bash
 ros2 launch rt_hmp_utils <pose_publisher>
 ```
+
+## Adding a new HMP model
+To add a new HMP model, follow these steps:
+
+1. Add the submodule in the folder `rt_hmp_utils/hmp_models`.
+
+2. In the submodule you need to create the processor class which must inherit from the `BaseProcessor (rt_hmp_utils/model_processors/base_processor.py)`.
+
+3. Import the new processor in the `rt_hmp_utils/hmp_models_enum.py` file and add the enum value.
+
+4. Create a new launch file in the `launch` folder.
+
+5. Update this README section [Implemented HMP models](#implemented-hmp-models) with the new model.

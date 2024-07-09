@@ -5,7 +5,7 @@ There are two nodes in this package:
 - `pose_processor`: this node subscribes to the `pose` topic and processes the poses to predict the future ones.
 
 ### Implemented HMP models
-- [DMGNN](https://github.com/Human-Pose-Forecasting/DMGNN) (TODO)
+- [DMGNN](https://github.com/Human-Pose-Forecasting/DMGNN)
 - [HRI](https://github.com/Human-Pose-Forecasting/HisRepItself)
 - [PVRED](https://github.com/Human-Pose-Forecasting/PVRED)
 - Zero-Velocity

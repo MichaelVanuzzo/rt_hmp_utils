@@ -9,6 +9,7 @@ import yaml
 import argparse
 import torch
 from collections import OrderedDict
+from hmp_utils import H36MConstants, SmplConstants
 from ..hmp_models.DMGNN.unique_net.net.model import Model
 
 class DmgnnProcessor(BaseProcessor):
@@ -33,6 +34,20 @@ class DmgnnProcessor(BaseProcessor):
             self.body_model_type = "smpl"
         else:
             raise NotImplementedError(f"Invalid body model type: {layout}")
+
+        # Set the joints to use based on the body model type
+        if self.body_model_type == "h36m":
+            joints_to_ignore = [0] + H36MConstants.JOINTS_TO_IGNORE
+            joints_to_use = list(
+                set(H36MConstants.KEYPOINTS).difference(set(joints_to_ignore))
+            )
+        elif self.body_model_type == "smpl":
+            joints_to_use = SmplConstants.KEYPOINTS
+        else:
+            raise NotImplementedError(f"Invalid body model type: {layout}")
+
+        # Set the dimensions to use
+        self.dim_used = [3 * j + k for j in joints_to_use for k in range(3)]
 
         # Set the available GPUs
         gpus = (
@@ -149,6 +164,89 @@ class DmgnnProcessor(BaseProcessor):
             raise ValueError(
                 f"The number of input frames ({rots.shape[0]}) does not match the value in the config file ({self.args.source_seq_len})."
             )
+
+        # get the number of joints
+        num_joints = rots.shape[1]
+
+        # reshape to (batch_size=1, frames, num_joints * 3)
+        inputs = rots.reshape([1, self.args.source_seq_len, num_joints * 3])
+
+        # select the features to use
+        inputs = inputs[:, :, self.dim_used]
+
+        # set encoder and decoder inputs
+        encoder_inputs = inputs[:, :-1, :]
+        decoder_inputs = inputs[:, -1, :].reshape(1, 1, -1)
+
+        # get the encoder and decoder tensor dicts
+        encoder, decoder = self.__get_inputs(encoder_inputs, decoder_inputs)
+
+        with torch.no_grad():
+            # use the model
+            outputs: torch.Tensor = self.model(
+                encoder["p"],
+                encoder["v"],
+                encoder["a"],
+                decoder["p"],
+                decoder["previous"],
+                decoder["previous2"],
+                self.args.target_seq_len,
+                self.relrec["joint"],
+                self.relsend["joint"],
+                self.relrec["part"],
+                self.relsend["part"],
+                self.relrec["body"],
+                self.relsend["body"],
+                self.args.lamda,
+            )
+
+            # remove the batch dimension from outputs (shape=(batch=1, joints_used, frames, 3))
+            outputs = outputs.squeeze(0)
+
+            # swap joints and frames dimensions
+            outputs = outputs.permute(1, 0, 2)
+
+            # reshape to (frames, joints_used * 3)
+            outputs = outputs.reshape(self.args.target_seq_len, -1)
+
+            # convert to numpy
+            outputs = outputs.cpu().numpy()
+
+        # create the predicted_rots array
+        predicted_rots = np.zeros((self.args.target_seq_len, num_joints * 3))
+
+        # save the outputs in the predicted_rots array in the used dimensions
+        predicted_rots[:, self.dim_used] = outputs
+
+        # reshape to (frames, joints, 3)
+        predicted_rots = predicted_rots.reshape(self.args.target_seq_len, num_joints, 3)
+
+        return predicted_rots, None
+
+    @staticmethod
+    def __get_inputs(encoder_inputs, decoder_inputs):
+        """
+        Create the tensors for the encoder and decoder inputs, see: recognition.py->REC_processor->get_inputs
+        """
+        encoder = {}
+        decoder = {}
+
+        encoder["v"] = np.zeros_like(encoder_inputs)
+        encoder["v"][:, 1:, :] = encoder_inputs[:, 1:, :] - encoder_inputs[:, :-1, :]
+        encoder["a"] = np.zeros_like(encoder_inputs)
+        encoder["a"][:, 1:, :] = encoder["v"][:, 1:, :] - encoder["v"][:, :-1, :]
+
+        encoder["p"] = torch.Tensor(encoder_inputs).float().cuda()
+        encoder["v"] = torch.Tensor(encoder["v"]).float().cuda()
+        encoder["a"] = torch.Tensor(encoder["a"]).float().cuda()
+
+        decoder["p"] = torch.Tensor(decoder_inputs).float().cuda()
+        decoder["previous"] = torch.Tensor(encoder_inputs[:, -1, :]).unsqueeze(1).cuda()
+        decoder["previous2"] = (
+            torch.Tensor(encoder_inputs[:, -2, :]).unsqueeze(1).cuda()
+        )
+
+        return encoder, decoder
 
     def get_model_frames(self) -> tuple[int, int]:
         return self.args.source_seq_len, self.args.target_seq_len

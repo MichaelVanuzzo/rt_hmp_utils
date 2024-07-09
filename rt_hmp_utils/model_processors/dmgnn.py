@@ -90,6 +90,11 @@ class DmgnnProcessor(BaseProcessor):
         # Set the model to evaluation mode
         self.model.eval()
 
+        # TODO: test this
+        # compile model if the available GPU supports it
+        if torch.cuda.get_device_capability()[0] >= 7:
+            self.model = torch.compile(self.model)
+
     def __parameters_init(self):
         """
         Initialize various parameters, see: recognition.py->REC_processor->load_model

@@ -67,6 +67,11 @@ class PvredProcessor(BaseProcessor):
         checkpoint = torch.load(self.args.checkpoint)
         self.model.load(checkpoint)
 
+        # TODO: test this
+        # compile model if the available GPU supports it
+        if torch.cuda.get_device_capability()[0] >= 7:
+            self.model = torch.compile(self.model)
+
     def process(
         self,
         body_model_type: str,

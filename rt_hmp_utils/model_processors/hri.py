@@ -61,6 +61,11 @@ class HriProcessor(BaseProcessor):
         # Set the model to evaluation mode
         self.model.eval()
 
+        # TODO: test this
+        # compile model if the available GPU supports it
+        if torch.cuda.get_device_capability()[0] >= 7:
+            self.model = torch.compile(self.model)
+
         # Convert dim_used list to numpy array
         self.dim_used = np.array(self.args.dim_used)
 

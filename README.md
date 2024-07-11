@@ -15,6 +15,7 @@ There are two nodes in this package:
 - [Getting started](#getting-started)
 - [Running](#running)
 - [Adding a new HMP model](#adding-a-new-hmp-model)
+- [Nodes Parameters](#nodes-parameters)
 
 ## Dependencies
 Follow these [instructions](https://github.com/Human-Pose-Forecasting/hmp_utils#package-install) to install `hmp_utils`.
@@ -84,3 +85,23 @@ To add a new HMP model, follow these steps:
 4. Create a new launch file in the `launch` folder.
 
 5. Update this README section [Implemented HMP models](#implemented-hmp-models) with the new model.
+
+## Nodes Parameters
+### pose_publisher
+| Parameter      | Description                            | Default       |
+| -------------- | -------------------------------------- | ------------- |
+| `framerate`    | Fps for pose publishing                | 25            |
+| `resample`     | Resample mocap data to match framerate | False         |
+| `dataset`      | Dataset to read the poses from         | `h36m`        |
+| `dataset_path` | Absolute path of the dataset folder    | `~/datasets/` |
+
+### pose_processor
+| Parameter              | Description                                                      | Default |
+| ---------------------- | ---------------------------------------------------------------- | ------- |
+| `processor_framerate`  | Framerate at which the processor runs                            | 10      |
+| `input_framerate`      | Framerate at which the data is expected to be received           | 25      |
+| `resample_tolerance`   | % tolerance for resampling the data to match the input_framerate | 0.0     |
+| `hmp_model`            | HMP model to use                                                 | `PVRED` |
+| `config_file`          | Path to the config file of the HMP model                         | `""`    |
+| `save_prediction`      | If set, a prediction will be saved from this frame               | -1      |
+| `save_prediction_path` | Directory where the prediction will be saved                     | `""`    |

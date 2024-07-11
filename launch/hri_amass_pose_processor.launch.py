@@ -12,6 +12,8 @@ def generate_launch_description():
                 output="screen",
                 parameters=[
                     {"processor_framerate": 10},
+                    {"input_framerate": 25},
+                    {"resample_tolerance": 5.0},
                     {"hmp_model": "HRI"},
                     {
                         "config_file": "~/rt_ws/src/rt_hmp_utils/rt_hmp_utils/hmp_models/HRI/real_time/config_amass.yaml"

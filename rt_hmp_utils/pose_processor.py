@@ -1,12 +1,14 @@
 # This Python file uses the following encoding: utf-8
 
 import rclpy
+import rclpy.time
 from rclpy.node import Node
 from rcl_interfaces.msg import ParameterDescriptor as PD
 from rclpy.qos import QoSProfile, QoSReliabilityPolicy, QoSHistoryPolicy
 
 import os, sys, time
 import numpy as np
+from scipy.interpolate import interp1d
 from rt_hmp_interfaces.msg import Pose, PoseSeq
 
 from .model_processors import BaseProcessor
@@ -33,6 +35,20 @@ class PoseProcessor(Node):
                     "processor_framerate",
                     10,
                     PD(description="framerate at which the processor runs"),
+                ),
+                (
+                    "input_framerate",
+                    25,
+                    PD(
+                        description="framerate at which the data is expected to be received"
+                    ),
+                ),
+                (
+                    "resample_tolerance",
+                    0.0,
+                    PD(
+                        description="percentual tolerance for resampling the data to match the input_framerate: if input data is within the tolerance it won't be resampled. 0.0 to disable resampling."
+                    ),
                 ),
                 (
                     "hmp_model",
@@ -90,6 +106,11 @@ class PoseProcessor(Node):
             self.frame_interval, self.process_frames_callback
         )
 
+        # set resampling-related parameters
+        self.input_framerate = self.get_parameter("input_framerate").value
+        self.input_interval_ns = 1e9 / self.input_framerate
+        self.resample_tolerance = self.get_parameter("resample_tolerance").value
+
         # other initializations
         self.config_file = os.path.expanduser(self.get_parameter("config_file").value)
         self.hmp_model = HmpModels[self.get_parameter("hmp_model").value]
@@ -123,14 +144,20 @@ class PoseProcessor(Node):
         if self.rots is None or self.trans is None:
             self.rots = np.zeros((self.input_frames, msg.num_joints, 3))
             self.trans = np.zeros((self.input_frames, 1, 3))
+            self.msg_times = np.zeros(
+                self.input_frames,
+                dtype=np.dtype([("seconds", "int64"), ("nanoseconds", "int32")]),
+            )
 
         # shift the buffers back by one
         self.rots = np.roll(self.rots, -1, axis=0)
         self.trans = np.roll(self.trans, -1, axis=0)
+        self.msg_times = np.roll(self.msg_times, -1)
 
         # update last buffer element
         self.rots[-1, :, :] = np.array(msg.rots.tolist()).reshape(msg.num_joints, 3)
         self.trans[-1, :, :] = np.array([msg.trans.x, msg.trans.y, msg.trans.z])
+        self.msg_times[-1] = msg.header.stamp.sec, msg.header.stamp.nanosec
 
     def process_frames_callback(self):
         """
@@ -146,11 +173,14 @@ class PoseProcessor(Node):
             return
         self.old_total_frames = self.total_frames
 
+        # resample the data if needed, keep the original if not
+        rots, trans = self.resample_if_needed()
+
         # process the buffers with the hmp model
         start_time = time.time()
         try:
             predicted_rots, predicted_trans = self.processor.process(
-                self.body_model_type, self.rots, self.trans
+                self.body_model_type, rots, trans
             )
         except Exception as e:
             self.get_logger().error(f"{e}")
@@ -239,6 +269,150 @@ class PoseProcessor(Node):
         self.get_logger().warning(
             f"""Saved sequence [{sequence_start}:{self.total_frames}->{sequence_end}] to {save_path}"""
         )
+
+    def resample_if_needed(self):
+        """
+        Resample rots and trans if the resample_tolerance is set and the data needs to be resampled.
+
+        Otherwhise, return the original rots and trans.
+
+        ---
+        ### Returns:
+        - `rots` (np.ndarray): Resampled or original rotations.
+        - `trans` (np.ndarray): Resampled or original translations.
+        """
+
+        # set the rots and trans in the local variables
+        rots = self.rots
+        trans = self.trans
+
+        # resample the data if the resample_tolerance is set and it is necessary
+        if self.resample_tolerance > 0:
+            # get the time deltas
+            delta_times = self.get_delta_times()
+
+            # check if the data should be resampled
+            if not np.allclose(
+                delta_times,
+                np.full_like(delta_times, self.input_interval_ns),
+                rtol=self.resample_tolerance / 100,
+            ):
+                start_time = time.time()
+
+                # create the time arrays for the resampling
+                original_times, new_times = self.create_time_arrays(delta_times)
+
+                # resample the rots and trans
+                rots = self.resample_array(self.rots, original_times, new_times)
+                trans = self.resample_array(self.trans, original_times, new_times)
+
+                end_time = time.time()
+                resampling_time = (end_time - start_time) * 1000
+
+                self.get_logger().warning(
+                    f"Resampling the data to match the input framerate (resampling time: {resampling_time:.2f}ms)"
+                )
+
+        return rots, trans
+
+    def get_delta_times(self) -> np.ndarray[int]:
+        """
+        Get the time deltas between the messages from the self.msg_times buffer.
+
+        ---
+        ### Returns:
+        - `delta_times` (np.ndarray[int]): Time deltas between the messages. The lenght is self.input_frames - 1.
+        """
+
+        # Transform the msg_times to rclpy.time.Time
+        msg_times = [
+            rclpy.time.Time(
+                seconds=self.msg_times[i]["seconds"],
+                nanoseconds=self.msg_times[i]["nanoseconds"],
+            )
+            for i in range(self.msg_times.shape[0])
+        ]
+
+        # Calculate the time deltas
+        delta_times: np.ndarray[rclpy.time.Duration] = np.diff(msg_times)
+
+        # Get the nanoseconds from the time deltas
+        delta_times = np.array([delta.nanoseconds for delta in delta_times])
+
+        return delta_times
+
+    def create_time_arrays(
+        self,
+        delta_times: np.ndarray[int],
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """
+        Create the time arrays for the resampling.
+
+        ---
+        ### Args:
+        - `delta_times` (np.ndarray[int]): Time deltas between the messages.
+
+        ---
+        ### Returns:
+        - `original_times` (np.ndarray): Time array of the actual times.
+        - `new_times` (np.ndarray): Time array of the desired times.
+        """
+
+        # Add the first value (0) to the delta_times
+        delta_times = np.insert(delta_times, 0, 0)
+
+        # Create the actual time array
+        original_times = np.cumsum(delta_times)
+
+        # Create the desired time array
+        new_times: np.ndarray = np.arange(
+            0, self.input_interval_ns * self.input_frames, self.input_interval_ns
+        )
+
+        return original_times, new_times
+
+    @staticmethod
+    def resample_array(
+        array: np.ndarray,
+        original_times: np.ndarray,
+        new_times: np.ndarray,
+    ) -> np.ndarray:
+        """
+        Resample the given array using `scipy.interpolate: interp1d` to get the values at the desired times.
+
+        ---
+        ### Args:
+        - `array` (np.ndarray): Array to resample.
+        - `original_times` (np.ndarray): Original times of the array.
+        - `new_times` (np.ndarray): Desired times to resample the array.
+
+        ---
+        ### Returns:
+        - `resampled_array` (np.ndarray): Resampled array with the same shape as the original array.
+        """
+
+        # Save original shape
+        original_shape = array.shape
+
+        # Flatten the array
+        array_reshaped = array.reshape(original_shape[0], -1)
+
+        # Create the interpolator function
+        interp_func = interp1d(
+            original_times,
+            array_reshaped,
+            axis=0,
+            kind="linear",
+            fill_value="extrapolate",
+        )
+
+        # Get the new array values
+        resampled_array: np.ndarray = interp_func(new_times)
+
+        # Reshape back to the original shape
+        resampled_array = resampled_array.reshape(original_shape)
+
+        return resampled_array
 
 
 def main():

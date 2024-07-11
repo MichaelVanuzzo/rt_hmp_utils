@@ -2,7 +2,7 @@
 __pycache__
 
 # saved predictions in the visualize folder
-rt_hmp_utils/visualize/*.npy
+rt_hmp_utils/visualize/*.np*
 
 # checkpoints in the model_config subfolders
 resource/model_config/*/*.pt

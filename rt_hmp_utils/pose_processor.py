@@ -313,6 +313,14 @@ class PoseProcessor(Node):
                     f"Resampling the data to match the input framerate (resampling time: {resampling_time:.2f}ms)"
                 )
 
+                # NOTE: uncomment to save the resampled and original data
+                # np.savez(
+                #     os.path.join(self.save_prediction_path, "resampling.npz"),
+                #     rots=self.rots,
+                #     resampled_rots=rots,
+                #     original_times=original_times,
+                #     resampled_times=new_times,
+                # )
         return rots, trans
 
     def get_delta_times(self) -> np.ndarray[int]:

@@ -9,8 +9,10 @@ from rclpy.qos import QoSProfile, QoSReliabilityPolicy, QoSHistoryPolicy
 import os, sys, time
 import numpy as np
 from scipy.interpolate import interp1d
+from typing import Optional
 from rt_hmp_interfaces.msg import Pose
 from hiros_skeleton_msgs.msg import SkeletonGroup, Skeleton, Marker
+from geometry_msgs.msg import Point
 from hmp_utils import ForwardKinematics, H36MConstants, SmplConstants
 
 from .model_processors import BaseProcessor
@@ -224,7 +226,8 @@ class PoseProcessor(Node):
                 f"Processor is running slower ({process_fps:.1f}fps) than the set framerate ({self.processor_framerate:.1f}fps)"
             )
 
-        # TODO: publish the prediction
+        # publish the prediction
+        self.publish_prediction(predicted_rots, predicted_trans)
 
         # save prediction according to the save_prediction parameter
         if (
@@ -447,6 +450,54 @@ class PoseProcessor(Node):
         resampled_array = resampled_array.reshape(original_shape)
 
         return resampled_array
+
+    def publish_prediction(
+        self,
+        rots: np.ndarray,
+        trans: Optional[np.ndarray] = None,
+    ) -> None:
+        """
+        Publish the predicted rots and trans as a SkeletonGroup message.
+
+        ---
+        ### Args:
+        - `rots` (np.ndarray): Predicted rotations.
+        - `trans` (np.ndarray): Optional predicted translations. It's set to [0, 0, 0] if missing or None.
+        """
+
+        # set trans to zero if it is None
+        if trans is None:
+            trans = np.array([0, 0, 0])
+
+        # get the keypoints positions by applying the forward kinematic
+        keypoints = (
+            rots if self.skip_forward_kinematic else self.fk_processor.compute_fk(rots)
+        )
+
+        # iterate over the keypoints to create the SkeletonGroup message
+        skeleton_group = SkeletonGroup()
+        for i in range(keypoints.shape[0]):
+            # create the Skeleton message for the i-th frame
+            skeleton = Skeleton()
+            skeleton.id = i
+            skeleton.max_markers = keypoints.shape[1]
+            skeleton.max_links = keypoints.shape[1] - 1
+            for j in range(keypoints.shape[1]):
+                # create the Marker message for the j-th keypoint
+                marker = Marker()
+                marker.id = j
+                marker.name = self.body_costants.JOINT_NAMES[j]
+                # add the translation to every keypoint position
+                center = Point()
+                center.x, center.y, center.z = keypoints[i, j, :] + trans
+                marker.center.pose.position = center
+                # add the marker to the skeleton
+                skeleton.markers.append(marker)
+            # add the skeleton to the skeleton group
+            skeleton_group.skeletons.append(skeleton)
+
+        # publish the SkeletonGroup message
+        self.publisher.publish(skeleton_group)
 
 
 def main():

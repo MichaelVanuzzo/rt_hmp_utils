@@ -9,7 +9,9 @@ from rclpy.qos import QoSProfile, QoSReliabilityPolicy, QoSHistoryPolicy
 import os, sys, time
 import numpy as np
 from scipy.interpolate import interp1d
-from rt_hmp_interfaces.msg import Pose, PoseSeq
+from rt_hmp_interfaces.msg import Pose
+from hiros_skeleton_msgs.msg import SkeletonGroup, Skeleton, Marker
+from hmp_utils import ForwardKinematics, H36MConstants, SmplConstants
 
 from .model_processors import BaseProcessor
 from .hmp_models_enum import HmpModels
@@ -96,7 +98,9 @@ class PoseProcessor(Node):
 
         # create publisher
         self.publisher = self.create_publisher(
-            msg_type=PoseSeq, topic="pose_seq", qos_profile=QoSProfile(depth=10)
+            msg_type=SkeletonGroup,
+            topic="skeleton_group",
+            qos_profile=QoSProfile(depth=10),
         )
 
         # create timer for processing
@@ -111,20 +115,42 @@ class PoseProcessor(Node):
         self.input_interval_ns = 1e9 / self.input_framerate
         self.resample_tolerance = self.get_parameter("resample_tolerance").value
 
-        # other initializations
+        # processor initialization
         self.config_file = os.path.expanduser(self.get_parameter("config_file").value)
         self.hmp_model = HmpModels[self.get_parameter("hmp_model").value]
         self.processor = self.get_processor(self.hmp_model)
         self.input_frames, _ = self.processor.get_model_frames()
-        self.rots = None
-        self.trans = None
-        self.old_total_frames = 0
-        self.total_frames = 0
+        self.body_model_type = self.processor.get_body_model_type()
+        self.body_costants = (
+            SmplConstants if self.body_model_type == "smpl" else H36MConstants
+        )
+
+        # save prediction initialization
         self.save_prediction = self.get_parameter("save_prediction").value
         self.save_prediction_path = os.path.expanduser(
             self.get_parameter("save_prediction_path").value
         )
         self.prediction_saved = False
+
+        # forward kinematic initialization
+        self.fk_processor = ForwardKinematics(
+            self.body_costants.OFFSETS, self.body_costants.PARENTS
+        )
+        self.fk_processor.set_body_model_type(self.body_costants.BODY_MODEL_TYPE)
+        self.skip_forward_kinematic = self.processor.forward_kinematic_in_process()
+
+        # buffers initialization
+        self.num_joints = self.body_costants.NUM_KEYPOINTS
+        self.rots = np.zeros((self.input_frames, self.num_joints, 3))
+        self.trans = np.zeros((self.input_frames, 1, 3))
+        self.msg_times = np.zeros(
+            self.input_frames,
+            dtype=np.dtype([("seconds", "int64"), ("nanoseconds", "int32")]),
+        )
+
+        # total frames initialization
+        self.old_total_frames = 0
+        self.total_frames = 0
 
         # log initialization complete
         self.get_logger().info(f"Initialization complete.")
@@ -134,20 +160,22 @@ class PoseProcessor(Node):
         Callback function to save Pose messages.
         """
 
+        # check if the received msg is of the correct body model type
+        if msg.body_model_type != self.body_model_type:
+            self.get_logger().error(
+                f"Received body model type '{msg.body_model_type}' does not match the loaded model's type '{self.body_model_type}'."
+            )
+            return
+
+        # check if the received msg has the correct number of joints
+        if msg.num_joints != self.num_joints:
+            self.get_logger().error(
+                f"Received number of joints ({msg.num_joints}) does not match the expected number of joints ({self.num_joints})."
+            )
+            return
+
         # increment total frames
         self.total_frames += 1
-
-        # set body model type
-        self.body_model_type = msg.body_model_type
-
-        # create buffers if not initialized
-        if self.rots is None or self.trans is None:
-            self.rots = np.zeros((self.input_frames, msg.num_joints, 3))
-            self.trans = np.zeros((self.input_frames, 1, 3))
-            self.msg_times = np.zeros(
-                self.input_frames,
-                dtype=np.dtype([("seconds", "int64"), ("nanoseconds", "int32")]),
-            )
 
         # shift the buffers back by one
         self.rots = np.roll(self.rots, -1, axis=0)
@@ -155,13 +183,13 @@ class PoseProcessor(Node):
         self.msg_times = np.roll(self.msg_times, -1)
 
         # update last buffer element
-        self.rots[-1, :, :] = np.array(msg.rots.tolist()).reshape(msg.num_joints, 3)
+        self.rots[-1, :, :] = np.array(msg.rots.tolist()).reshape(self.num_joints, 3)
         self.trans[-1, :, :] = np.array([msg.trans.x, msg.trans.y, msg.trans.z])
         self.msg_times[-1] = msg.header.stamp.sec, msg.header.stamp.nanosec
 
     def process_frames_callback(self):
         """
-        Timer callback function to process the received frames and publish a PoseSeq message.
+        Timer callback function to process the received frames and publish a SkeletonGroup message.
         """
 
         # check if the buffers are full
@@ -179,9 +207,7 @@ class PoseProcessor(Node):
         # process the buffers with the hmp model
         start_time = time.time()
         try:
-            predicted_rots, predicted_trans = self.processor.process(
-                self.body_model_type, rots, trans
-            )
+            predicted_rots, predicted_trans = self.processor.process(rots, trans)
         except Exception as e:
             self.get_logger().error(f"{e}")
             return
@@ -270,7 +296,7 @@ class PoseProcessor(Node):
             f"""Saved sequence [{sequence_start}:{self.total_frames}->{sequence_end}] to {save_path}"""
         )
 
-    def resample_if_needed(self):
+    def resample_if_needed(self) -> tuple[np.ndarray, np.ndarray]:
         """
         Resample rots and trans if the resample_tolerance is set and the data needs to be resampled.
 

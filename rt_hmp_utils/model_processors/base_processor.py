@@ -24,7 +24,6 @@ class BaseProcessor(ABC):
     @abstractmethod
     def process(
         self,
-        body_model_type: str,
         rots: np.ndarray,
         trans: Optional[np.ndarray] = None,
     ) -> tuple[np.ndarray, Optional[np.ndarray]]:
@@ -33,7 +32,6 @@ class BaseProcessor(ABC):
 
         ---
         ### Args:
-        - `body_model_type` (str): body model type of the passed rots and trans.
         - `rots` (np.ndarray): array of shape (num_frames, num_joints, 3) representing the rotations of each joint.
         - `trans` (np.ndarray): optional array of shape (num_frames, 1, 3) representing the translations.
 
@@ -52,5 +50,27 @@ class BaseProcessor(ABC):
         ---
         ### Returns:
         - `input_frames`, `output_frames` (tuple[int, int]): Number of input and output frames of the model.
+        """
+        pass
+
+    @abstractmethod
+    def get_body_model_type(self) -> str:
+        """
+        Get the body model type of the model.
+
+        ---
+        ### Returns:
+        - `body_model_type` (str): Body model type processed by the model.
+        """
+        pass
+
+    @abstractmethod
+    def forward_kinematic_in_process(self) -> bool:
+        """
+        Returns if the forward kinematic is applied in the process method according to the model settings.
+
+        ---
+        ### Returns:
+        - True if the forward kinematic is applied, False otherwise.
         """
         pass

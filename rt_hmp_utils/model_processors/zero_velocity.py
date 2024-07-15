@@ -23,7 +23,6 @@ class ZeroVelocityProcessor(BaseProcessor):
 
     def process(
         self,
-        body_model_type: str,
         rots: np.ndarray,
         trans: Optional[np.ndarray] = None,
     ) -> tuple[np.ndarray, Optional[np.ndarray]]:
@@ -46,3 +45,9 @@ class ZeroVelocityProcessor(BaseProcessor):
 
     def get_model_frames(self) -> tuple[int, int]:
         return self.args.input_frames, self.args.output_frames
+
+    def get_body_model_type(self) -> str:
+        return self.args.body_model_type
+
+    def forward_kinematic_in_process(self) -> bool:
+        return False

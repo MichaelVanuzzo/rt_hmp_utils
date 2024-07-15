@@ -8,13 +8,13 @@ def generate_launch_description():
             Node(
                 package="rt_hmp_utils",
                 executable="pose_processor",
-                name="zero_velocity_pose_processor",
+                name="zero_amass_pose_processor",
                 output="screen",
                 parameters=[
                     {"processor_framerate": 25},
                     {"hmp_model": "ZERO"},
                     {
-                        "config_file": "~/rt_ws/src/rt_hmp_utils/resource/model_config/ZERO/config.yaml"
+                        "config_file": "~/rt_ws/src/rt_hmp_utils/resource/model_config/ZERO/config_amass.yaml"
                     },
                     {"save_prediction": 75},
                     {

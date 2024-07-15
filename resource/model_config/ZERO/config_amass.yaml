@@ -1,0 +1,3 @@
+input_frames: 50
+output_frames: 25
+body_model_type: smpl

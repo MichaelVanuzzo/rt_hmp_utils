@@ -7,6 +7,7 @@ from rcl_interfaces.msg import ParameterDescriptor as PD
 from rclpy.qos import QoSProfile, QoSReliabilityPolicy, QoSHistoryPolicy
 
 import os, sys, time
+import traceback
 import numpy as np
 from scipy.interpolate import interp1d
 from typing import Optional
@@ -211,7 +212,7 @@ class PoseProcessor(Node):
         try:
             predicted_rots, predicted_trans = self.processor.process(rots, trans)
         except Exception as e:
-            self.get_logger().error(f"{e}")
+            self.get_logger().error(f"{e}: {traceback.format_exc()}")
             return
         end_time = time.time()
         process_time = (end_time - start_time) * 1000

@@ -122,7 +122,7 @@ class PoseProcessor(Node):
         self.config_file = os.path.expanduser(self.get_parameter("config_file").value)
         self.hmp_model = HmpModels[self.get_parameter("hmp_model").value]
         self.processor = self.get_processor(self.hmp_model)
-        self.input_frames, _ = self.processor.get_model_frames()
+        self.input_frames, self.output_frames = self.processor.get_model_frames()
         self.body_model_type = self.processor.get_body_model_type()
         self.body_costants = (
             SmplConstants if self.body_model_type == "smpl" else H36MConstants
@@ -463,12 +463,12 @@ class PoseProcessor(Node):
         ---
         ### Args:
         - `rots` (np.ndarray): Predicted rotations.
-        - `trans` (np.ndarray): Optional predicted translations. It's set to [0, 0, 0] if missing or None.
+        - `trans` (np.ndarray): Optional predicted translations. It's set to an array of zeros of shape (output_frames, 1, 3) if missing or None.
         """
 
         # set trans to zero if it is None
         if trans is None:
-            trans = np.array([0, 0, 0])
+            trans = np.zeros((self.output_frames, 1, 3))
 
         # get the keypoints positions by applying the forward kinematic
         keypoints = (
@@ -490,7 +490,7 @@ class PoseProcessor(Node):
                 marker.name = self.body_costants.JOINT_NAMES[j]
                 # add the translation to every keypoint position
                 center = Point()
-                center.x, center.y, center.z = keypoints[i, j, :] + trans
+                center.x, center.y, center.z = keypoints[i, j, :] + trans[i, 0, :]
                 marker.center.pose.position = center
                 # add the marker to the skeleton
                 skeleton.markers.append(marker)

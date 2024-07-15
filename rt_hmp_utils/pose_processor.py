@@ -12,9 +12,15 @@ import numpy as np
 from scipy.interpolate import interp1d
 from typing import Optional
 from rt_hmp_interfaces.msg import Pose
-from hiros_skeleton_msgs.msg import SkeletonGroup, Skeleton, Marker
-from geometry_msgs.msg import Point
-from hmp_utils import ForwardKinematics, H36MConstants, SmplConstants
+from hiros_skeleton_msgs.msg import SkeletonGroup, Skeleton, Marker, Link
+from geometry_msgs.msg import Point, Quaternion
+from hmp_utils import (
+    ForwardKinematics,
+    H36MConstants,
+    SmplConstants,
+    BodyConstants,
+    RotConverter,
+)
 
 from .model_processors import BaseProcessor
 from .hmp_models_enum import HmpModels
@@ -475,30 +481,103 @@ class PoseProcessor(Node):
             rots if self.skip_forward_kinematic else self.fk_processor.compute_fk(rots)
         )
 
+        # get the rots in quaternion notation
+        quat_rots = RotConverter.aa2quat(rots)
+
         # iterate over the keypoints to create the SkeletonGroup message
         skeleton_group = SkeletonGroup()
+        skeleton_group.header.stamp = self.get_clock().now().to_msg()
+        skeleton_group.header.frame_id = "world"
         for i in range(keypoints.shape[0]):
             # create the Skeleton message for the i-th frame
             skeleton = Skeleton()
             skeleton.id = i
+            # skeleton.src_time = TODO: what time to use here?
+            skeleton.src_frame = "world"
             skeleton.max_markers = keypoints.shape[1]
             skeleton.max_links = keypoints.shape[1] - 1
             for j in range(keypoints.shape[1]):
                 # create the Marker message for the j-th keypoint
-                marker = Marker()
-                marker.id = j
-                marker.name = self.body_costants.JOINT_NAMES[j]
-                # add the translation to every keypoint position
-                center = Point()
-                center.x, center.y, center.z = keypoints[i, j, :] + trans[i, 0, :]
-                marker.center.pose.position = center
+                marker = self.create_marker(
+                    body_costants=self.body_costants,
+                    id=j,
+                    position=keypoints[i, j, :] + trans[i, 0, :],
+                )
                 # add the marker to the skeleton
                 skeleton.markers.append(marker)
+
+                # create the Link message for the j-th keypoint
+                if j == 0:
+                    # skip the link for the root joint
+                    continue
+                link = self.create_link(
+                    body_costants=self.body_costants,
+                    id=j,
+                    rotation=quat_rots[i, j, :],
+                )
+                # add the link to the skeleton
+                skeleton.links.append(link)
             # add the skeleton to the skeleton group
             skeleton_group.skeletons.append(skeleton)
 
         # publish the SkeletonGroup message
         self.publisher.publish(skeleton_group)
+
+    @staticmethod
+    def create_marker(
+        body_costants: BodyConstants,
+        id: int,
+        position: np.ndarray,
+    ) -> Marker:
+        """
+        Create a Marker message with the given id and position.
+
+        ---
+        ### Args:
+        - `id` (int): Id of the marker.
+        - `position` (np.ndarray): Position of the marker with shape (3,).
+
+        ---
+        ### Returns:
+        - `marker` (Marker): Marker message with the given id and position.
+        """
+
+        marker = Marker()
+        marker.id = id
+        marker.name = body_costants.JOINT_NAMES[id]
+        center_position = Point()
+        center_position.x, center_position.y, center_position.z = position
+        marker.center.pose.position = center_position
+        return marker
+
+    @staticmethod
+    def create_link(
+        body_costants: BodyConstants,
+        id: int,
+        rotation: np.ndarray,
+    ) -> Link:
+        """
+        Create a Link message with the given id and rotation.
+
+        ---
+        ### Args:
+        - `id` (int): Id of the link.
+        - `rotation` (np.ndarray): Rotation of the link in quaternion notation (x,y,z,w).
+
+        ---
+        ### Returns:
+        - `link` (Link): Link message with the given id and rotation.
+        """
+
+        link = Link()
+        link.id = id
+        link.name = body_costants.JOINT_NAMES[id]
+        link.child_marker = id
+        link.parent_marker = body_costants.PARENTS[id]
+        orientation = Quaternion()
+        orientation.x, orientation.y, orientation.z, orientation.w = rotation
+        link.center.pose.orientation = orientation
+        return link
 
 
 def main():

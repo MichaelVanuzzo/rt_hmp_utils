@@ -2,18 +2,19 @@
 This is a ROS2 package to run in real-time the `Human Motion Prediction (HMP)` models.
 There are two nodes in this package:
 - `pose_publisher`: this node publishes to the `pose` topic the poses read from a dataset like `h36m` or `amass`.
-- `pose_processor`: this node subscribes to the `pose` topic and processes the poses to predict the future ones.
+- `pose_processor`: this node subscribes to the `pose` topic and processes the poses to predict the future ones. The prediction is published as a `SkeletonGroup` message in the `skeleton_group` topic.
 
 ### Implemented HMP models
-- [DMGNN](https://github.com/Human-Pose-Forecasting/DMGNN)
-- [HRI](https://github.com/Human-Pose-Forecasting/HisRepItself)
-- [PVRED](https://github.com/Human-Pose-Forecasting/PVRED)
+- [DMGNN](https://github.com/Human-Pose-Forecasting/DMGNN/tree/master_rt)
+- [HRI](https://github.com/Human-Pose-Forecasting/HisRepItself/tree/master_rt)
+- [PVRED](https://github.com/Human-Pose-Forecasting/PVRED/tree/master_rt)
 - Zero-Velocity
 
 ### Contents
 - [Dependencies](#dependencies)
 - [Getting started](#getting-started)
 - [Running](#running)
+- [Visualizing the predictions](#visualizing-the-predictions)
 - [Adding a new HMP model](#adding-a-new-hmp-model)
 - [Nodes Parameters](#nodes-parameters)
 
@@ -28,12 +29,19 @@ Assuming your ROS2 workspace is located at `~/rt_ws`, follow these steps:
 cd ~/rt_ws/src
 ```
 
-### 2. Clone the `rt_hmp_interfaces` package:
+### 2. Clone the `rt_hmp_interfaces` and `skeleton_msgs` packages:
 ```bash
 git clone git@github.com:Human-Pose-Forecasting/rt_hmp_interfaces.git
+git clone git@github.com:HiROS-unipd/skeleton_msgs.git
 ```
 
-### 3. Clone this package:
+### 2.5 (Optional). Clone the `skeleton_visualizer` package:
+You will need this package to visualize the predictions in RViz. Check the [Visualizing the predictions](#visualizing-the-predictions) section to see how.
+```bash
+git clone git@github.com:HiROS-unipd/skeleton_visualizer.git
+```
+
+### 3. Clone this package if you haven't already:
 ```bash
 git clone git@github.com:Human-Pose-Forecasting/rt_hmp_utils.git
 ```
@@ -54,7 +62,7 @@ colcon build --symlink-install
 ```
 
 ## Running
-Set the appropriate parameters in the launch files (config files, checkpoints, datasets path, etc.) and follow these steps:
+Set the appropriate parameters in the launch files (config files, model name, framerate, etc.) and follow these steps:
 
 (changing `<pose_processor>` and `<pose_publisher>` with the corresponding launch files names)
 
@@ -72,6 +80,34 @@ ros2 launch rt_hmp_utils <pose_processor>
 ```bash
 ros2 launch rt_hmp_utils <pose_publisher>
 ```
+
+## Visualizing the predictions
+To visualize the predictions, you need the `skeleton_visualizer` package.
+If you haven't cloned it yet, follow the "2.5 (Optional)" step in the [Getting started](#getting-started) section.
+
+Remember to set the appropriate parameters in the `skeleton_visualizer` launch file.
+
+### 1. Open a new terminal and source the workspace:
+```bash
+source ~/rt_ws/install/setup.bash
+```
+
+### 2. Run the following command:
+(Assuming the `skeleton_visualizer` launch file is named `default.launch.py`)
+```bash
+ros2 launch hiros_skeleton_visualizer default.launch.py
+```
+
+### 3. Open a new terminal and run RViz:
+```bash
+rviz2
+```
+
+### 4. In RViz, adjust the parameters:
+- Set the `Fixed Frame` to `world`.
+- Add the `MarkerArray` display and set the `Topic` to the `output_topic` chosen on the `skeleton_visualizer` launch file.
+
+### 5. Follow the [Running](#running) section to start the `pose_publisher` and `pose_processor` nodes.
 
 ## Adding a new HMP model
 To add a new HMP model, follow these steps:

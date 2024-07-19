@@ -4,6 +4,7 @@ import os, sys
 import rclpy
 from rclpy.node import Node
 from rcl_interfaces.msg import ParameterDescriptor as PD
+from rclpy.parameter import Parameter
 from rclpy.qos import QoSProfile
 
 from rt_hmp_interfaces.msg import Pose
@@ -26,21 +27,37 @@ class PosePublisher(Node):
         self.declare_parameters(
             namespace="",
             parameters=[
-                ("framerate", 25, PD(description="fps")),
+                (
+                    "framerate",
+                    25,
+                    PD(
+                        description="fps for pose publishing",
+                        type=Parameter.Type.INTEGER.value,
+                    ),
+                ),
                 (
                     "resample",
                     False,
-                    PD(description="resample mocap data to match framerate"),
+                    PD(
+                        description="resample mocap data to match framerate",
+                        type=Parameter.Type.BOOL.value,
+                    ),
                 ),
                 (
                     "dataset",
                     "h36m",
-                    PD(description="dataset to use: 'amass' or 'h36m'"),
+                    PD(
+                        description="dataset to use: 'amass' or 'h36m'",
+                        type=Parameter.Type.STRING.value,
+                    ),
                 ),
                 (
                     "dataset_path",
                     "~/datasets/",
-                    PD(description="absolute path of the dataset folder"),
+                    PD(
+                        description="absolute path of the dataset folder",
+                        type=Parameter.Type.STRING.value,
+                    ),
                 ),
             ],
         )

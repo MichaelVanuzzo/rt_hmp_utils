@@ -4,6 +4,7 @@ import rclpy
 import rclpy.time
 from rclpy.node import Node
 from rcl_interfaces.msg import ParameterDescriptor as PD
+from rclpy.parameter import Parameter
 from rclpy.qos import QoSProfile, QoSReliabilityPolicy, QoSHistoryPolicy
 
 import os, sys, time
@@ -45,20 +46,25 @@ class PoseProcessor(Node):
                 (
                     "processor_framerate",
                     10,
-                    PD(description="framerate at which the processor runs"),
+                    PD(
+                        description="framerate at which the processor runs",
+                        type=Parameter.Type.INTEGER.value,
+                    ),
                 ),
                 (
                     "input_framerate",
                     25,
                     PD(
-                        description="framerate at which the data is expected to be received"
+                        description="framerate at which the data is expected to be received",
+                        type=Parameter.Type.INTEGER.value,
                     ),
                 ),
                 (
                     "resample_tolerance",
                     0.0,
                     PD(
-                        description="percentual tolerance for resampling the data to match the input_framerate: if input data is within the tolerance it won't be resampled. 0.0 to disable resampling."
+                        description="percentual tolerance for resampling the data to match the input_framerate: if input data is within the tolerance it won't be resampled. 0.0 to disable resampling.",
+                        type=Parameter.Type.DOUBLE.value,
                     ),
                 ),
                 (
@@ -66,25 +72,32 @@ class PoseProcessor(Node):
                     "PVRED",
                     PD(
                         description=f"hmp model to use among {[model.name for model in HmpModels]}",
+                        type=Parameter.Type.STRING.value,
                     ),
                 ),
                 (
                     "config_file",
                     "",
-                    PD(description="path to the config file"),
+                    PD(
+                        description="path to the config file",
+                        type=Parameter.Type.STRING.value,
+                    ),
+                ),
                 ),
                 (
                     "save_prediction",
                     -1,
                     PD(
-                        description="if set, a prediction will be saved from (save_prediction-input_frames) to (save_prediction+output_frames) in a .npy file"
+                        description="if set, a prediction will be saved from (save_prediction-input_frames) to (save_prediction+output_frames) in a .npy file",
+                        type=Parameter.Type.INTEGER.value,
                     ),
                 ),
                 (
                     "save_prediction_path",
                     "",
                     PD(
-                        description="directory where the prediction will be saved if save_prediction is set"
+                        description="directory where the prediction will be saved if save_prediction is set",
+                        type=Parameter.Type.STRING.value,
                     ),
                 ),
             ],

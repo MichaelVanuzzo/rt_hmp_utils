@@ -546,15 +546,24 @@ class PoseProcessor(Node):
         # get the rots in quaternion notation
         quat_rots = RotConverter.aa2quat(rots)
 
+        # use the last message time as the time for the SkeletonGroup message
+        last_msg_time = rclpy.time.Time(
+            seconds=self.msg_times[-1]["seconds"],
+            nanoseconds=self.msg_times[-1]["nanoseconds"],
+        )
+
         # iterate over the keypoints to create the SkeletonGroup message
         skeleton_group = SkeletonGroup()
-        skeleton_group.header.stamp = self.get_clock().now().to_msg()
+        skeleton_group.header.stamp = last_msg_time.to_msg()
         skeleton_group.header.frame_id = "world"
         for i in range(keypoints.shape[0]):
             # create the Skeleton message for the i-th frame
             skeleton = Skeleton()
             skeleton.id = i
-            # skeleton.src_time = TODO: what time to use here?
+            skeleton.src_time = (
+                last_msg_time
+                + rclpy.time.Duration(nanoseconds=i * self.input_interval_ns)
+            ).to_msg()
             skeleton.src_frame = "world"
             skeleton.max_markers = keypoints.shape[1]
             skeleton.max_links = keypoints.shape[1] - 1

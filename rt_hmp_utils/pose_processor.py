@@ -83,6 +83,29 @@ class PoseProcessor(Node):
                         type=Parameter.Type.STRING.value,
                     ),
                 ),
+                (
+                    "output_scale_factor",
+                    1.0,
+                    PD(
+                        description="scale factor to apply to the output keypoints. Omit this parameter or use 1.0 for no scaling.",
+                        type=Parameter.Type.DOUBLE.value,
+                    ),
+                ),
+                (
+                    "output_offset",
+                    [0.3, 0.0, 0.0],
+                    PD(
+                        description="[x, y, z] distances between each output skeleton. Omit this parameter or use [0, 0, 0] for no offset.",
+                        type=Parameter.Type.DOUBLE_ARRAY.value,
+                    ),
+                ),
+                (
+                    "ignore_output_trans",
+                    True,
+                    PD(
+                        description="don't add the model's output trans to the output keypoints",
+                        type=Parameter.Type.BOOL.value,
+                    ),
                 ),
                 (
                     "save_prediction",
@@ -146,6 +169,11 @@ class PoseProcessor(Node):
         self.body_costants = (
             SmplConstants if self.body_model_type == "smpl" else H36MConstants
         )
+
+        # output visualization parameters
+        self.output_scale_factor = self.get_parameter("output_scale_factor").value
+        self.output_offset = np.array(self.get_parameter("output_offset").value)
+        self.ignore_output_trans = self.get_parameter("ignore_output_trans").value
 
         # save prediction initialization
         self.save_prediction = self.get_parameter("save_prediction").value
@@ -485,14 +513,35 @@ class PoseProcessor(Node):
         - `trans` (np.ndarray): Optional predicted translations. It's set to an array of zeros of shape (output_frames, 1, 3) if missing or None.
         """
 
+        # put trans to None if it is not needed
+        if self.ignore_output_trans:
+            trans = None
+
         # set trans to zero if it is None
         if trans is None:
             trans = np.zeros((self.output_frames, 1, 3))
 
+        # array with the offsets for each frame and joint
+        offsets = np.zeros((self.output_frames, 1, 3))
+        # divide the output_offset by the scale_factor to compensate the scaling of the keypoints
+        offset = self.output_offset / self.output_scale_factor
+        # set the offsets for each frame
+        for i in range(self.output_frames):
+            offsets[i, 0, :] = i * offset
+        # shift the offsets to center the visualization
+        offsets -= offsets[-1] / 2
+        # add the offsets to trans
+        trans += offsets
+
         # get the keypoints positions by applying the forward kinematic
-        keypoints = (
-            rots if self.skip_forward_kinematic else self.fk_processor.compute_fk(rots)
-        )
+        if self.skip_forward_kinematic:
+            keypoints = rots + np.repeat(trans, self.num_joints, axis=1)
+        else:
+            keypoints = self.fk_processor.compute_fk(rots, root_translation=trans)
+
+        # scale the keypoints
+        if self.body_model_type == "h36m":
+            keypoints *= self.output_scale_factor
 
         # get the rots in quaternion notation
         quat_rots = RotConverter.aa2quat(rots)
@@ -514,7 +563,7 @@ class PoseProcessor(Node):
                 marker = self.create_marker(
                     body_costants=self.body_costants,
                     id=j,
-                    position=keypoints[i, j, :] + trans[i, 0, :],
+                    position=keypoints[i, j, :],
                 )
                 # add the marker to the skeleton
                 skeleton.markers.append(marker)

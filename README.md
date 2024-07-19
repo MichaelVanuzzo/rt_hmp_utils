@@ -88,20 +88,23 @@ To add a new HMP model, follow these steps:
 
 ## Nodes Parameters
 ### pose_publisher
-| Parameter      | Description                            | Default       |
-| -------------- | -------------------------------------- | ------------- |
-| `framerate`    | Fps for pose publishing                | 25            |
-| `resample`     | Resample mocap data to match framerate | False         |
-| `dataset`      | Dataset to read the poses from         | `h36m`        |
-| `dataset_path` | Absolute path of the dataset folder    | `~/datasets/` |
+| Parameter      | Description                            | Type    | Default       |
+| -------------- | -------------------------------------- | ------- | ------------- |
+| `framerate`    | Fps for pose publishing                | INTEGER | 25            |
+| `resample`     | Resample mocap data to match framerate | BOOL    | False         |
+| `dataset`      | Dataset to read the poses from         | STRING  | `h36m`        |
+| `dataset_path` | Absolute path of the dataset folder    | STRING  | `~/datasets/` |
 
 ### pose_processor
-| Parameter              | Description                                                      | Default |
-| ---------------------- | ---------------------------------------------------------------- | ------- |
-| `processor_framerate`  | Framerate at which the processor runs                            | 10      |
-| `input_framerate`      | Framerate at which the data is expected to be received           | 25      |
-| `resample_tolerance`   | % tolerance for resampling the data to match the input_framerate | 0.0     |
-| `hmp_model`            | HMP model to use                                                 | `PVRED` |
-| `config_file`          | Path to the config file of the HMP model                         | `""`    |
-| `save_prediction`      | If set, a prediction will be saved from this frame               | -1      |
-| `save_prediction_path` | Directory where the prediction will be saved                     | `""`    |
+| Parameter              | Description                                                      | Type         | Default         |
+| ---------------------- | ---------------------------------------------------------------- | ------------ | --------------- |
+| `processor_framerate`  | Framerate at which the processor runs                            | INTEGER      | 10              |
+| `input_framerate`      | Framerate at which the data is expected to be received           | INTEGER      | 25              |
+| `resample_tolerance`   | % tolerance for resampling the data to match the input_framerate | DOUBLE       | 0.0             |
+| `hmp_model`            | HMP model to use                                                 | STRING       | `PVRED`         |
+| `config_file`          | Path to the config file of the HMP model                         | STRING       | `""`            |
+| `output_scale_factor`  | Scale factor to apply to the output keypoints                    | DOUBLE       | 1.0             |
+| `output_offset`        | [x, y, z] distances between each output skeleton                 | DOUBLE_ARRAY | [0.3, 0.0, 0.0] |
+| `ignore_output_trans`  | Don't add the model's output trans to the output keypoints       | BOOL         | True            |
+| `save_prediction`      | If set, a prediction will be saved from this frame               | INTEGER      | -1              |
+| `save_prediction_path` | Directory where the prediction will be saved                     | STRING       | `""`            |

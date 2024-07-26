@@ -155,11 +155,6 @@ class PoseProcessor(Node):
             self.frame_interval, self.process_frames_callback
         )
 
-        # set resampling-related parameters
-        self.input_framerate = self.get_parameter("input_framerate").value
-        self.input_interval_ns = 1e9 / self.input_framerate
-        self.resample_tolerance = self.get_parameter("resample_tolerance").value
-
         # processor initialization
         self.config_file = os.path.expanduser(self.get_parameter("config_file").value)
         self.hmp_model = HmpModels[self.get_parameter("hmp_model").value]
@@ -169,6 +164,14 @@ class PoseProcessor(Node):
         self.body_costants = (
             SmplConstants if self.body_model_type == "smpl" else H36MConstants
         )
+
+        # set resampling-related parameters
+        self.input_framerate = self.get_parameter("input_framerate").value
+        self.input_interval_ns = 1e9 / self.input_framerate
+        self.input_interval_ns_array = np.full(
+            self.input_frames - 1, self.input_interval_ns
+        )
+        self.resample_tolerance = self.get_parameter("resample_tolerance").value
 
         # output visualization parameters
         self.output_scale_factor = self.get_parameter("output_scale_factor").value
@@ -371,7 +374,7 @@ class PoseProcessor(Node):
             # check if the data should be resampled
             if not np.allclose(
                 delta_times,
-                np.full_like(delta_times, self.input_interval_ns),
+                self.input_interval_ns_array,
                 rtol=self.resample_tolerance / 100,
             ):
                 start_time = time.time()

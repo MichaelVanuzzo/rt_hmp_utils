@@ -116,6 +116,14 @@ class PoseProcessor(Node):
                     ),
                 ),
                 (
+                    "axis_order",
+                    "xyz",
+                    PD(
+                        description="order of the output axes, one among [xyz, xzy, yxz, yzx, zxy, zyx]. Omit this parameter or use 'xyz' for the default order.",
+                        type=Parameter.Type.STRING.value,
+                    ),
+                ),
+                (
                     "save_prediction",
                     -1,
                     PD(
@@ -186,6 +194,13 @@ class PoseProcessor(Node):
         self.skeleton_offset = np.array(self.get_parameter("skeleton_offset").value)
         self.fixed_offset = np.array(self.get_parameter("fixed_offset").value)
         self.ignore_output_trans = self.get_parameter("ignore_output_trans").value
+        self.axis_order: str = self.get_parameter("axis_order").value.lower()
+        if self.axis_order not in ["xyz", "xzy", "yxz", "yzx", "zxy", "zyx"]:
+            self.get_logger().error(
+                f"Invalid axis order: {self.axis_order}. Use one among [xyz, xzy, yxz, yzx, zxy, zyx]"
+            )
+            sys.exit()
+        self.axis_order = [self.axis_order.index(axis) for axis in "xyz"]
 
         # save prediction initialization
         self.save_prediction = self.get_parameter("save_prediction").value
@@ -635,7 +650,9 @@ class PoseProcessor(Node):
         marker.id = id
         marker.name = body_costants.JOINT_NAMES[id]
         center_position = Point()
-        center_position.x, center_position.y, center_position.z = position
+        center_position.x, center_position.y, center_position.z = position[
+            self.axis_order
+        ]
         marker.center.pose.position = center_position
         return marker
 

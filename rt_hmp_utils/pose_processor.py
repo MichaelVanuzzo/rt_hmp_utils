@@ -277,9 +277,12 @@ class PoseProcessor(Node):
         process_time = (end_time - start_time) * 1000
         process_fps = 1000 / process_time
 
-        self.get_logger().info(
+        self.get_logger().debug(
             f"[{process_time:.0f}ms|{process_fps:.1f}fps] Predicted rots: {predicted_rots.shape}"
         )
+
+        if self.total_frames % self.processor_framerate == 0:
+            self.get_logger().info(f"{self.total_frames} frames processed")
 
         if process_fps < self.processor_framerate:
             self.get_logger().warning(

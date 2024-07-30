@@ -119,7 +119,7 @@ class PoseProcessor(Node):
                     "axis_order",
                     "xyz",
                     PD(
-                        description="order of the output axes, one among [xyz, xzy, yxz, yzx, zxy, zyx]. Omit this parameter or use 'xyz' for the default order.",
+                        description="order of the output axis, one of [xyz, xzy, yxz, yzx, zxy, zyx]. Omit this parameter or use 'xyz' for the default order.",
                         type=Parameter.Type.STRING.value,
                     ),
                 ),

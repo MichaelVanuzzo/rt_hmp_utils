@@ -468,8 +468,8 @@ class PoseProcessor(Node):
 
         return original_times, new_times
 
-    @staticmethod
     def resample_array(
+        self,
         array: np.ndarray,
         original_times: np.ndarray,
         new_times: np.ndarray,
@@ -609,8 +609,8 @@ class PoseProcessor(Node):
         # publish the SkeletonGroup message
         self.publisher.publish(skeleton_group)
 
-    @staticmethod
     def create_marker(
+        self,
         body_costants: BodyConstants,
         id: int,
         position: np.ndarray,
@@ -636,8 +636,8 @@ class PoseProcessor(Node):
         marker.center.pose.position = center_position
         return marker
 
-    @staticmethod
     def create_link(
+        self,
         body_costants: BodyConstants,
         id: int,
         rotation: np.ndarray,

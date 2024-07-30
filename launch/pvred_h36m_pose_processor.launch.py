@@ -19,7 +19,8 @@ def generate_launch_description():
                         "config_file": "~/rt_ws/src/rt_hmp_utils/rt_hmp_utils/hmp_models/PVRED/real_time/config_h36m.yaml"
                     },
                     {"output_scale_factor": 0.001},
-                    {"output_offset": [0.3, 0.0, 0.0]},
+                    {"skeleton_offset": [0.3, 0.0, 0.0]},
+                    {"fixed_offset": [0.0, 1.0, 0.0]},
                     {"ignore_output_trans": True},
                     {"save_prediction": 75},
                     {

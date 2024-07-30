@@ -92,10 +92,18 @@ class PoseProcessor(Node):
                     ),
                 ),
                 (
-                    "output_offset",
-                    [0.3, 0.0, 0.0],
+                    "skeleton_offset",
+                    [0.0, 0.0, 0.0],
                     PD(
-                        description="[x, y, z] distances between each output skeleton. Omit this parameter or use [0, 0, 0] for no offset.",
+                        description="[x, y, z] distances between each output skeleton. Omit this parameter or use [0.0, 0.0, 0.0] for no offset.",
+                        type=Parameter.Type.DOUBLE_ARRAY.value,
+                    ),
+                ),
+                (
+                    "fixed_offset",
+                    [0.0, 0.0, 0.0],
+                    PD(
+                        description="[x, y, z] fixed offset added to each output skeleton. Omit this parameter or use [0.0, 0.0, 0.0] for no offset.",
                         type=Parameter.Type.DOUBLE_ARRAY.value,
                     ),
                 ),
@@ -175,7 +183,8 @@ class PoseProcessor(Node):
 
         # output visualization parameters
         self.output_scale_factor = self.get_parameter("output_scale_factor").value
-        self.output_offset = np.array(self.get_parameter("output_offset").value)
+        self.skeleton_offset = np.array(self.get_parameter("skeleton_offset").value)
+        self.fixed_offset = np.array(self.get_parameter("fixed_offset").value)
         self.ignore_output_trans = self.get_parameter("ignore_output_trans").value
 
         # save prediction initialization
@@ -526,11 +535,14 @@ class PoseProcessor(Node):
 
         # array with the offsets for each frame and joint
         offsets = np.zeros((self.output_frames, 1, 3))
-        # divide the output_offset by the scale_factor to compensate the scaling of the keypoints
-        offset = self.output_offset / self.output_scale_factor
+        # divide the skeleton_offset by the scale_factor to compensate the scaling of the keypoints
+        skeleton_offset = self.skeleton_offset / self.output_scale_factor
+        # divide the fixed_offset by the scale_factor to compensate the scaling of the keypoints
+        fixed_offset = self.fixed_offset / self.output_scale_factor
         # set the offsets for each frame
         for i in range(self.output_frames):
-            offsets[i, 0, :] = i * offset
+            # multiply by 2 the fixed_offset to compensate the shift to center
+            offsets[i, 0, :] = i * skeleton_offset + fixed_offset * 2
         # shift the offsets to center the visualization
         offsets -= offsets[-1] / 2
         # add the offsets to trans

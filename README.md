@@ -22,44 +22,29 @@ There are two nodes in this package:
 Follow these [instructions](https://github.com/Human-Pose-Forecasting/hmp_utils#package-install) to install `hmp_utils`.
 
 ## Getting started
-Assuming your ROS2 workspace is located at `~/rt_ws`, follow these steps:
+Don't clone this repository, just follow these steps:
 
-### 1. Go to your workspace src folder:
+### 1. Download the `setup.sh` script:
+Right-click on `setup.sh` and select `Save link as...` to download the script. Or, you can click [here](https://github.com/Human-Pose-Forecasting/rt_hmp_utils/blob/master/setup.sh) and in the new page you can download the `setup.sh` script.
+
+
+### 2. Make the script executable:
 ```bash
-cd ~/rt_ws/src
+chmod +x setup.sh
 ```
 
-### 2. Clone the `rt_hmp_interfaces` and `skeleton_msgs` packages:
+### 3. Run the script:
+The setup script accepts as optional argument the path to the workspace. If no argument is provided, the workspace will be created at `~/rt_ws` directory.
 ```bash
-git clone git@github.com:Human-Pose-Forecasting/rt_hmp_interfaces.git
-git clone git@github.com:HiROS-unipd/skeleton_msgs.git
+./setup.sh
 ```
 
-### 2.5 (Optional). Clone the `skeleton_visualizer` package:
-You will need this package to visualize the predictions in RViz. Check the [Visualizing the predictions](#visualizing-the-predictions) section to see how.
 ```bash
-git clone git@github.com:HiROS-unipd/skeleton_visualizer.git
+./setup.sh ~/replace/this/with/your/workspace/or/you/will/have/a/very/long/path
 ```
 
-### 3. Clone this package if you haven't already:
-```bash
-git clone git@github.com:Human-Pose-Forecasting/rt_hmp_utils.git
-```
-
-### 4. Clone and initialize the submodules:
-```bash
-git submodule update --init --recursive
-```
-
-### 5. Return to the workspace root folder:
-```bash
-cd ~/rt_ws
-```
-
-### 6. Build all packages:
-```bash
-colcon build --symlink-install
-```
+### Notes:
+- When building the workspace it's normal to get a `stderr` message for the `rt_hmp_utils` package complaining about `easy_install` command. You can ignore this message.
 
 ## Running
 Set the appropriate parameters in the launch files (config files, model name, framerate, etc.) and follow these steps:
@@ -82,9 +67,6 @@ ros2 launch rt_hmp_utils <pose_publisher>
 ```
 
 ## Visualizing the predictions
-To visualize the predictions, you need the `skeleton_visualizer` package.
-If you haven't cloned it yet, follow the "2.5 (Optional)" step in the [Getting started](#getting-started) section.
-
 Remember to set the appropriate parameters in the `skeleton_visualizer` launch file.
 
 ### 1. Open a new terminal and source the workspace:

@@ -1,16 +1,20 @@
 # rt_hmp_utils
+
 This is a ROS2 package to run in real-time the `Human Motion Prediction (HMP)` models.
 There are two nodes in this package:
+
 - `pose_publisher`: this node publishes to the `pose` topic the poses read from a dataset like `h36m` or `amass`.
 - `pose_processor`: this node subscribes to the `pose` topic and processes the poses to predict the future ones. The prediction is published as a `SkeletonGroup` message in the `skeleton_group` topic.
 
 ### Implemented HMP models
+
 - [DMGNN](https://github.com/Human-Pose-Forecasting/DMGNN/tree/master_rt)
 - [HRI](https://github.com/Human-Pose-Forecasting/HisRepItself/tree/master_rt)
 - [PVRED](https://github.com/Human-Pose-Forecasting/PVRED/tree/master_rt)
 - Zero-Velocity
 
 ### Contents
+
 - [Dependencies](#dependencies)
 - [Getting started](#getting-started)
 - [Running](#running)
@@ -19,79 +23,96 @@ There are two nodes in this package:
 - [Nodes Parameters](#nodes-parameters)
 
 ## Dependencies
+
 Follow these [instructions](https://github.com/Human-Pose-Forecasting/hmp_utils#package-install) to install `hmp_utils`.
 
 ## Getting started
+
 Don't clone this repository, just follow these steps:
 
-### 1. Download the `setup.sh` script:
-Right-click on `setup.sh` and select `Save link as...` to download the script. Or, you can click [here](https://github.com/Human-Pose-Forecasting/rt_hmp_utils/blob/master/setup.sh) and in the new page you can download the `setup.sh` script.
+### 1. Download the `install.sh` script
 
+Right-click on `install.sh` and select `Save link as...` to download the script. Or, you can click [here](https://github.com/Human-Pose-Forecasting/rt_hmp_utils/blob/master/install.sh) and in the new page you can download the `install.sh` script.
 
-### 2. Make the script executable:
+### 2. Make the script executable
+
 ```bash
-chmod +x setup.sh
+chmod +x install.sh
 ```
 
-### 3. Run the script:
+### 3. Run the script
+
 The setup script accepts as optional argument the path to the workspace. If no argument is provided, the workspace will be created at `~/rt_ws` directory.
+
 ```bash
-./setup.sh
+./install.sh
 ```
 
 ```bash
-./setup.sh ~/replace/this/with/your/workspace/or/you/will/have/a/very/long/path
+./install.sh ~/replace/this/with/your/workspace/or/you/will/have/a/very/long/path
 ```
 
-### Notes:
+### Notes
+
 - When building the workspace it's normal to get a `stderr` message for the `rt_hmp_utils` package complaining about `easy_install` command. You can ignore this message.
 
 ## Running
+
 Set the appropriate parameters in the launch files (config files, model name, framerate, etc.) and follow these steps:
 
 (changing `<pose_processor>` and `<pose_publisher>` with the corresponding launch files names)
 
-### 1. Open two terminals and source the workspace in both:
+### 1. Open two terminals and source the workspace in both
+
 ```bash
 source ~/rt_ws/install/setup.bash
 ```
 
-### 2. Run the following command in the first terminal:
+### 2. Run the following command in the first terminal
+
 ```bash
 ros2 launch rt_hmp_utils <pose_processor>
 ```
 
-### 3. Run the following command in the second terminal:
+### 3. Run the following command in the second terminal
+
 ```bash
 ros2 launch rt_hmp_utils <pose_publisher>
 ```
 
 ## Visualizing the predictions
+
 Remember to set the appropriate parameters in the `skeleton_visualizer` launch file.
 
-### 1. Open a new terminal and source the workspace:
+### 1. Open a new terminal and source the workspace
+
 ```bash
 source ~/rt_ws/install/setup.bash
 ```
 
-### 2. Run the following command:
+### 2. Run the following command
+
 (Assuming the `skeleton_visualizer` launch file is named `default.launch.py`)
+
 ```bash
 ros2 launch hiros_skeleton_visualizer default.launch.py
 ```
 
-### 3. Open a new terminal and run RViz:
+### 3. Open a new terminal and run RViz
+
 ```bash
 rviz2
 ```
 
-### 4. In RViz, adjust the parameters:
+### 4. In RViz, adjust the parameters
+
 - Set the `Fixed Frame` to `world`.
 - Add the `MarkerArray` display and set the `Topic` to the `output_topic` chosen on the `skeleton_visualizer` launch file.
 
-### 5. Follow the [Running](#running) section to start the `pose_publisher` and `pose_processor` nodes.
+### 5. Follow the [Running](#running) section to start the `pose_publisher` and `pose_processor` nodes
 
 ## Adding a new HMP model
+
 To add a new HMP model, follow these steps:
 
 1. Add the submodule in the folder `rt_hmp_utils/hmp_models`.
@@ -105,7 +126,9 @@ To add a new HMP model, follow these steps:
 5. Update this README section [Implemented HMP models](#implemented-hmp-models) with the new model.
 
 ## Nodes Parameters
+
 ### pose_publisher
+
 | Parameter      | Description                            | Type    | Default       |
 | -------------- | -------------------------------------- | ------- | ------------- |
 | `framerate`    | Fps for pose publishing                | INTEGER | 25            |
@@ -114,6 +137,7 @@ To add a new HMP model, follow these steps:
 | `dataset_path` | Absolute path of the dataset folder    | STRING  | `~/datasets/` |
 
 ### pose_processor
+
 | Parameter              | Description                                                      | Type         | Default         |
 | ---------------------- | ---------------------------------------------------------------- | ------------ | --------------- |
 | `processor_framerate`  | Framerate at which the processor runs                            | INTEGER      | 10              |

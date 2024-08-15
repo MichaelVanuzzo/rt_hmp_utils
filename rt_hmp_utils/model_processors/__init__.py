@@ -1,2 +1,2 @@
 from .base_processor import BaseProcessor
-from .zero_velocity import ZeroVelocityProcessor
+from ..hmp_models.ZERO.zero_velocity_rt_processor import ZeroVelocityProcessor

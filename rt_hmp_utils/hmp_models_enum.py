@@ -3,6 +3,7 @@ from typing import Type
 import warnings
 
 from .model_processors import BaseProcessor, ZeroVelocityProcessor
+
 try:
     from .hmp_models.DMGNN.real_time.dmgnn_rt_processor import DmgnnProcessor
 except ImportError:
@@ -18,6 +19,7 @@ try:
 except ImportError:
     warnings.warn("PVRED submodule not available")
     PvredProcessor = None
+
 
 class HmpModels(Enum):
     DMGNN = "DMGNN"

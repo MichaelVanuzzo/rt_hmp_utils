@@ -2,10 +2,11 @@
 
 import numpy as np
 from typing import Optional
-from .base_processor import BaseProcessor
+from ...model_processors.base_processor import BaseProcessor
 
 import yaml
 import argparse
+
 
 class ZeroVelocityProcessor(BaseProcessor):
 
@@ -29,9 +30,7 @@ class ZeroVelocityProcessor(BaseProcessor):
 
         # check number of input frames
         if rots.shape[0] != self.args.input_frames:
-            raise ValueError(
-                f"The number of input frames ({rots.shape[0]}) does not match the value in the config file ({self.args.input_frames})."
-            )
+            raise ValueError(f"The number of input frames ({rots.shape[0]}) does not match the value in the config file ({self.args.input_frames}).")
 
         # get the last frame rots and trans in the shape (1, num_joints, 3)
         last_frame_rots = np.expand_dims(rots[-1], axis=0)

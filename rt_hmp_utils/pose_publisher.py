@@ -15,7 +15,7 @@ os.environ["RCUTILS_COLORIZED_OUTPUT"] = "1"
 
 class PosePublisher(Node):
     """
-    ROS2 node to publish Pose messages from `h3.6m` and `amass` datasets.
+    ROS2 node to publish HumanPose messages from `h3.6m` and `amass` datasets.
     """
 
     def __init__(self):
@@ -90,7 +90,7 @@ class PosePublisher(Node):
 
     def timer_callback(self):
         """
-        Timer callback function to publish Pose messages.
+        Timer callback function to publish HumanPose messages.
         """
 
         # get mocap data
@@ -103,7 +103,7 @@ class PosePublisher(Node):
             if self.framerate != mocap.framerate:
                 self.get_logger().warning(f"Mocap framerate ({mocap.framerate}) does not match node framerate ({self.framerate})")
 
-        # create Pose message
+        # create HumanPose message
         msg = HumanPose()
         msg.header.stamp = self.get_clock().now().to_msg()
         msg.body_model_type = self.body_model_type
@@ -112,7 +112,7 @@ class PosePublisher(Node):
         msg.num_joints = rots.shape[0]
         msg.rots = rots.flatten().tolist()
 
-        # publish Pose message
+        # publish HumanPose message
         self.publisher.publish(msg)
 
         # update frame counter

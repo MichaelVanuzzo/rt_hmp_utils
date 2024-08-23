@@ -31,7 +31,7 @@ os.environ["RCUTILS_COLORIZED_OUTPUT"] = "1"
 
 class PoseProcessor(Node):
     """
-    ROS2 node to process Pose messages.
+    ROS2 node to process HumanPose messages.
     """
 
     def __init__(self):
@@ -206,7 +206,7 @@ class PoseProcessor(Node):
 
     def pose_msg_callback(self, msg: HumanPose):
         """
-        Callback function to save Pose messages.
+        Callback function to save HumanPose messages.
         """
 
         # check if the received msg is of the correct body model type

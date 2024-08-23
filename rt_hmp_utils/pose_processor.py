@@ -5,14 +5,13 @@ import rclpy.time
 from rclpy.node import Node
 from rcl_interfaces.msg import ParameterDescriptor as PD
 from rclpy.parameter import Parameter
-from rclpy.qos import QoSProfile, QoSReliabilityPolicy, QoSHistoryPolicy
 
 import os, sys, time
 import traceback
 import numpy as np
 from scipy.interpolate import interp1d
 from typing import Optional
-from rt_hmp_interfaces.msg import Pose
+from rt_hmp_interfaces.msg import HumanPose, HumanPoseSeq
 from hiros_skeleton_msgs.msg import SkeletonGroup, Skeleton, Marker, Link
 from geometry_msgs.msg import Point, Quaternion
 from hmp_utils import (
@@ -142,34 +141,17 @@ class PoseProcessor(Node):
             ],
         )
 
-        # create quality of service profile
-        qos_profile = QoSProfile(
-            history=QoSHistoryPolicy.KEEP_ALL,
-            reliability=QoSReliabilityPolicy.RELIABLE,
-        )
-
         # create subscription
-        self.subscription = self.create_subscription(
-            msg_type=Pose,
-            topic="pose",
-            callback=self.pose_msg_callback,
-            qos_profile=qos_profile,
-        )
-        self.subscription  # prevent unused variable warning
+        self.subscription = self.create_subscription(HumanPose, "pose", self.pose_msg_callback, 10)
 
         # create publisher
-        self.publisher = self.create_publisher(
-            msg_type=SkeletonGroup,
-            topic="skeleton_group",
-            qos_profile=QoSProfile(depth=10),
-        )
+        self.publisher = self.create_publisher(SkeletonGroup, "skeleton_group", 10)
+        self.pose_seq_publisher = self.create_publisher(HumanPoseSeq, "pose_seq", 10)
 
         # create timer for processing
         self.processor_framerate = self.get_parameter("processor_framerate").value
         self.frame_interval = 1.0 / self.processor_framerate
-        self.processor_timer = self.create_timer(
-            self.frame_interval, self.process_frames_callback
-        )
+        self.processor_timer = self.create_timer(self.frame_interval, self.process_frames_callback)
 
         # processor initialization
         self.config_file = os.path.expanduser(self.get_parameter("config_file").value)
@@ -177,16 +159,12 @@ class PoseProcessor(Node):
         self.processor = self.get_processor(self.hmp_model)
         self.input_frames, self.output_frames = self.processor.get_model_frames()
         self.body_model_type = self.processor.get_body_model_type()
-        self.body_costants = (
-            SmplConstants if self.body_model_type == "smpl" else H36MConstants
-        )
+        self.body_costants = SmplConstants if self.body_model_type == "smpl" else H36MConstants
 
         # set resampling-related parameters
         self.input_framerate = self.get_parameter("input_framerate").value
         self.input_interval_ns = 1e9 / self.input_framerate
-        self.input_interval_ns_array = np.full(
-            self.input_frames - 1, self.input_interval_ns
-        )
+        self.input_interval_ns_array = np.full(self.input_frames - 1, self.input_interval_ns)
         self.resample_tolerance = self.get_parameter("resample_tolerance").value
 
         # output visualization parameters
@@ -196,23 +174,17 @@ class PoseProcessor(Node):
         self.ignore_output_trans = self.get_parameter("ignore_output_trans").value
         self.axis_order: str = self.get_parameter("axis_order").value.lower()
         if self.axis_order not in ["xyz", "xzy", "yxz", "yzx", "zxy", "zyx"]:
-            self.get_logger().error(
-                f"Invalid axis order: {self.axis_order}. Use one among [xyz, xzy, yxz, yzx, zxy, zyx]"
-            )
+            self.get_logger().error(f"Invalid axis order: {self.axis_order}. Use one among [xyz, xzy, yxz, yzx, zxy, zyx]")
             sys.exit()
         self.axis_order = [self.axis_order.index(axis) for axis in "xyz"]
 
         # save prediction initialization
         self.save_prediction = self.get_parameter("save_prediction").value
-        self.save_prediction_path = os.path.expanduser(
-            self.get_parameter("save_prediction_path").value
-        )
+        self.save_prediction_path = os.path.expanduser(self.get_parameter("save_prediction_path").value)
         self.prediction_saved = False
 
         # forward kinematic initialization
-        self.fk_processor = ForwardKinematics(
-            self.body_costants.OFFSETS, self.body_costants.PARENTS
-        )
+        self.fk_processor = ForwardKinematics(self.body_costants.OFFSETS, self.body_costants.PARENTS)
         self.fk_processor.set_body_model_type(self.body_costants.BODY_MODEL_TYPE)
         self.skip_forward_kinematic = self.processor.forward_kinematic_in_process()
 
@@ -232,23 +204,19 @@ class PoseProcessor(Node):
         # log initialization complete
         self.get_logger().info(f"Initialization complete.")
 
-    def pose_msg_callback(self, msg: Pose):
+    def pose_msg_callback(self, msg: HumanPose):
         """
         Callback function to save Pose messages.
         """
 
         # check if the received msg is of the correct body model type
         if msg.body_model_type != self.body_model_type:
-            self.get_logger().error(
-                f"Received body model type '{msg.body_model_type}' does not match the loaded model's type '{self.body_model_type}'."
-            )
+            self.get_logger().error(f"Received body model type '{msg.body_model_type}' does not match the loaded model's type '{self.body_model_type}'.")
             return
 
         # check if the received msg has the correct number of joints
         if msg.num_joints != self.num_joints:
-            self.get_logger().error(
-                f"Received number of joints ({msg.num_joints}) does not match the expected number of joints ({self.num_joints})."
-            )
+            self.get_logger().error(f"Received number of joints ({msg.num_joints}) does not match the expected number of joints ({self.num_joints}).")
             return
 
         # increment total frames
@@ -292,27 +260,29 @@ class PoseProcessor(Node):
         process_time = (end_time - start_time) * 1000
         process_fps = 1000 / process_time
 
-        self.get_logger().debug(
-            f"[{process_time:.0f}ms|{process_fps:.1f}fps] Predicted rots: {predicted_rots.shape}"
-        )
+        self.get_logger().debug(f"[{process_time:.0f}ms|{process_fps:.1f}fps] Predicted rots: {predicted_rots.shape}")
 
         if self.total_frames % self.processor_framerate == 0:
             self.get_logger().info(f"{self.total_frames} frames processed")
 
         if process_fps < self.processor_framerate:
-            self.get_logger().warning(
-                f"Processor is running slower ({process_fps:.1f}fps) than the set framerate ({self.processor_framerate:.1f}fps)"
-            )
+            self.get_logger().warning(f"Processor is running slower ({process_fps:.1f}fps) than the set framerate ({self.processor_framerate:.1f}fps)")
+
+        last_pose = HumanPose()
+        last_pose.header.stamp = rclpy.time.Time(
+            seconds=self.msg_times[-1]["seconds"],
+            nanoseconds=self.msg_times[-1]["nanoseconds"],
+        ).to_msg()
+        last_pose.header.frame_id = "world"
+        last_pose.body_model_type = self.body_model_type
+        last_pose.num_joints = rots.shape[1]
+        last_pose.rots = rots[-1, :, :].flatten().tolist()
 
         # publish the prediction
-        self.publish_prediction(predicted_rots, predicted_trans)
+        self.publish_prediction(predicted_rots, predicted_trans, last_pose)
 
         # save prediction according to the save_prediction parameter
-        if (
-            self.save_prediction > self.input_frames
-            and self.total_frames >= self.save_prediction
-            and not self.prediction_saved
-        ):
+        if self.save_prediction > self.input_frames and self.total_frames >= self.save_prediction and not self.prediction_saved:
             self.save_prediction_npy(predicted_rots)
             self.prediction_saved = True
 
@@ -337,9 +307,7 @@ class PoseProcessor(Node):
 
         # check if the config_file exists
         if not os.path.exists(self.config_file):
-            self.get_logger().error(
-                f"{hmp_model.name} config file not found: {self.config_file}"
-            )
+            self.get_logger().error(f"{hmp_model.name} config file not found: {self.config_file}")
             sys.exit()
 
         # load the processor
@@ -373,9 +341,7 @@ class PoseProcessor(Node):
         np.save(save_path, saved_sequence)
         sequence_start = self.total_frames - self.input_frames
         sequence_end = sequence_start + saved_sequence.shape[0]
-        self.get_logger().warning(
-            f"""Saved sequence [{sequence_start}:{self.total_frames}->{sequence_end}] to {save_path}"""
-        )
+        self.get_logger().warning(f"""Saved sequence [{sequence_start}:{self.total_frames}->{sequence_end}] to {save_path}""")
 
     def resample_if_needed(self) -> tuple[np.ndarray, np.ndarray]:
         """
@@ -416,9 +382,7 @@ class PoseProcessor(Node):
                 end_time = time.time()
                 resampling_time = (end_time - start_time) * 1000
 
-                self.get_logger().warning(
-                    f"Resampling the data to match the input framerate (resampling time: {resampling_time:.2f}ms)"
-                )
+                self.get_logger().warning(f"Resampling the data to match the input framerate (resampling time: {resampling_time:.2f}ms)")
 
                 # NOTE: uncomment to save the resampled and original data
                 # np.savez(
@@ -480,9 +444,7 @@ class PoseProcessor(Node):
         original_times = np.cumsum(delta_times)
 
         # Create the desired time array
-        new_times: np.ndarray = np.arange(
-            0, self.input_interval_ns * self.input_frames, self.input_interval_ns
-        )
+        new_times: np.ndarray = np.arange(0, self.input_interval_ns * self.input_frames, self.input_interval_ns)
 
         return original_times, new_times
 
@@ -533,6 +495,7 @@ class PoseProcessor(Node):
         self,
         rots: np.ndarray,
         trans: Optional[np.ndarray] = None,
+        last_pose: Optional[HumanPose] = None,
     ) -> None:
         """
         Publish the predicted rots and trans as a SkeletonGroup message.
@@ -543,12 +506,8 @@ class PoseProcessor(Node):
         - `trans` (np.ndarray): Optional predicted translations. It's set to an array of zeros of shape (output_frames, 1, 3) if missing or None.
         """
 
-        # put trans to None if it is not needed
-        if self.ignore_output_trans:
-            trans = None
-
-        # set trans to zero if it is None
-        if trans is None:
+        # set trans to zero if it is None or if the ignore flag is set
+        if trans is None or self.ignore_output_trans:
             trans = np.zeros((self.output_frames, 1, 3))
 
         # array with the offsets for each frame and joint
@@ -585,6 +544,10 @@ class PoseProcessor(Node):
             nanoseconds=self.msg_times[-1]["nanoseconds"],
         )
 
+        human_pose_seq = HumanPoseSeq()
+        if last_pose is not None:
+            human_pose_seq.poses.append(last_pose)
+
         # iterate over the keypoints to create the SkeletonGroup message
         skeleton_group = SkeletonGroup()
         skeleton_group.header.stamp = last_msg_time.to_msg()
@@ -593,10 +556,7 @@ class PoseProcessor(Node):
             # create the Skeleton message for the i-th frame
             skeleton = Skeleton()
             skeleton.id = i
-            skeleton.src_time = (
-                last_msg_time
-                + rclpy.time.Duration(nanoseconds=i * self.input_interval_ns)
-            ).to_msg()
+            skeleton.src_time = (last_msg_time + rclpy.time.Duration(nanoseconds=i * self.input_interval_ns)).to_msg()
             skeleton.src_frame = "world"
             skeleton.max_markers = keypoints.shape[1]
             skeleton.max_links = keypoints.shape[1] - 1
@@ -624,8 +584,18 @@ class PoseProcessor(Node):
             # add the skeleton to the skeleton group
             skeleton_group.skeletons.append(skeleton)
 
+            human_pose = HumanPose()
+            human_pose.header.stamp = (last_msg_time + rclpy.time.Duration(nanoseconds=i * self.input_interval_ns)).to_msg()
+            human_pose.header.frame_id = "world"
+            human_pose.body_model_type = self.body_model_type
+            human_pose.num_joints = keypoints.shape[1]
+            human_pose.rots = rots[i, :, :].flatten().tolist()
+            human_pose_seq.poses.append(human_pose)
+
         # publish the SkeletonGroup message
         self.publisher.publish(skeleton_group)
+        # publish the HumanPoseSeq message
+        self.pose_seq_publisher.publish(human_pose_seq)
 
     def create_marker(
         self,
@@ -650,9 +620,7 @@ class PoseProcessor(Node):
         marker.id = id
         marker.name = body_costants.JOINT_NAMES[id]
         center_position = Point()
-        center_position.x, center_position.y, center_position.z = position[
-            self.axis_order
-        ]
+        center_position.x, center_position.y, center_position.z = position[self.axis_order]
         marker.center.pose.position = center_position
         return marker
 

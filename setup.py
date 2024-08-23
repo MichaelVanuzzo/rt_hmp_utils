@@ -17,7 +17,7 @@ setup(
     zip_safe=True,
     maintainer="michael",
     maintainer_email="michaelvanuzzo@gmail.com",
-    description="TODO: Package description",
+    description="rt_hmp_utils",
     license="Apache-2.0",
     tests_require=["pytest"],
     entry_points={

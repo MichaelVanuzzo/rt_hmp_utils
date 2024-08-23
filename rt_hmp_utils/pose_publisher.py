@@ -5,9 +5,8 @@ import rclpy
 from rclpy.node import Node
 from rcl_interfaces.msg import ParameterDescriptor as PD
 from rclpy.parameter import Parameter
-from rclpy.qos import QoSProfile
 
-from rt_hmp_interfaces.msg import Pose
+from rt_hmp_interfaces.msg import HumanPose
 from hmp_utils import MocapLoader, MocapData, H36MConstants, SmplConstants
 
 # enable colorized output for ROS2
@@ -63,9 +62,7 @@ class PosePublisher(Node):
         )
 
         # create publisher
-        self.publisher = self.create_publisher(
-            msg_type=Pose, topic="pose", qos_profile=QoSProfile(depth=10)
-        )
+        self.publisher = self.create_publisher(HumanPose, "pose", 10)
 
         # create timer
         self.framerate = self.get_parameter("framerate").value
@@ -101,17 +98,13 @@ class PosePublisher(Node):
 
         # print framerate at sequence start
         if self.frame == 0:
-            self.get_logger().info(
-                f"Start of sequence {self.sequence} ({self.framerate} fps)"
-            )
+            self.get_logger().info(f"Start of sequence {self.sequence} ({self.framerate} fps)")
             # check mocap framerate
             if self.framerate != mocap.framerate:
-                self.get_logger().warning(
-                    f"Mocap framerate ({mocap.framerate}) does not match node framerate ({self.framerate})"
-                )
+                self.get_logger().warning(f"Mocap framerate ({mocap.framerate}) does not match node framerate ({self.framerate})")
 
         # create Pose message
-        msg = Pose()
+        msg = HumanPose()
         msg.header.stamp = self.get_clock().now().to_msg()
         msg.body_model_type = self.body_model_type
         msg.trans.x, msg.trans.y, msg.trans.z = mocap.trans[self.frame, 0, :]
@@ -131,18 +124,14 @@ class PosePublisher(Node):
 
         # update sequence counter
         if self.frame >= mocap.trans.shape[0]:
-            self.get_logger().info(
-                f"End of sequence {self.sequence}: {self.frame} frames"
-            )
+            self.get_logger().info(f"End of sequence {self.sequence}: {self.frame} frames")
             self.sequence += 1
             self.total_frames += self.frame
             self.frame = 0
 
         # terminate node execution if all sequences have been published
         if self.sequence >= len(self.dataset):
-            self.get_logger().info(
-                f"Finished publishing {self.sequence} sequences: {self.total_frames} total frames"
-            )
+            self.get_logger().info(f"Finished publishing {self.sequence} sequences: {self.total_frames} total frames")
             sys.exit()
 
     def load_h36m(self, path: str):

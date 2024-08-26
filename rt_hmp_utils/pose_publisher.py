@@ -27,6 +27,14 @@ class PosePublisher(Node):
             namespace="",
             parameters=[
                 (
+                    "output_topic",
+                    "pose",
+                    PD(
+                        description="output topic for HumanPose messages",
+                        type=Parameter.Type.STRING.value,
+                    ),
+                ),
+                (
                     "framerate",
                     25,
                     PD(
@@ -62,7 +70,8 @@ class PosePublisher(Node):
         )
 
         # create publisher
-        self.publisher = self.create_publisher(HumanPose, "pose", 10)
+        output_topic = self.get_parameter("output_topic").value
+        self.publisher = self.create_publisher(HumanPose, output_topic, 10)
 
         # create timer
         self.framerate = self.get_parameter("framerate").value

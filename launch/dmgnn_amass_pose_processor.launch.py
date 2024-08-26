@@ -11,6 +11,8 @@ def generate_launch_description():
                 name="dmgnn_amass_pose_processor",
                 output="screen",
                 parameters=[
+                    {"input_topic": "pose"},
+                    {"output_topic": "skeleton_group"},
                     {"processor_framerate": 3},
                     {"input_framerate": 25},
                     {"resample_tolerance": 5.0},

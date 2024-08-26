@@ -11,7 +11,8 @@ def generate_launch_description():
                 name="pvred_h36m_pose_processor",
                 output="screen",
                 parameters=[
-                    {"processor_framerate": 10},
+                    {"input_topic": "pose"},
+                    {"output_topic": "skeleton_group"},
                     {"input_framerate": 25},
                     {"resample_tolerance": 5.0},
                     {"hmp_model": "PVRED"},

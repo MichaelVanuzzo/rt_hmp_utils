@@ -11,6 +11,7 @@ def generate_launch_description():
                 name="amass_pose_publisher",
                 output="screen",
                 parameters=[
+                    {"output_topic": "pose"},
                     {"framerate": 25},
                     {"resample": True},
                     {"dataset": "amass"},

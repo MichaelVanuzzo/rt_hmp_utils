@@ -43,6 +43,22 @@ class PoseProcessor(Node):
             namespace="",
             parameters=[
                 (
+                    "input_topic",
+                    "pose",
+                    PD(
+                        description="input topic for HumanPose messages",
+                        type=Parameter.Type.STRING.value,
+                    ),
+                ),
+                (
+                    "output_topic",
+                    "skeleton_group",
+                    PD(
+                        description="output topic for SkeletonGroup messages",
+                        type=Parameter.Type.STRING.value,
+                    ),
+                ),
+                (
                     "processor_framerate",
                     10,
                     PD(
@@ -142,10 +158,14 @@ class PoseProcessor(Node):
         )
 
         # create subscription
-        self.subscription = self.create_subscription(HumanPose, "pose", self.pose_msg_callback, 10)
+        input_topic = self.get_parameter("input_topic").value
+        self.subscription = self.create_subscription(
+            HumanPose, input_topic, self.pose_msg_callback, 10
+        )
 
         # create publisher
-        self.publisher = self.create_publisher(SkeletonGroup, "skeleton_group", 10)
+        output_topic = self.get_parameter("output_topic").value
+        self.publisher = self.create_publisher(SkeletonGroup, output_topic, 10)
         self.pose_seq_publisher = self.create_publisher(HumanPoseSeq, "pose_seq", 10)
 
         # create timer for processing

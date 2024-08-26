@@ -11,6 +11,7 @@ def generate_launch_description():
                 name="h36m_pose_publisher",
                 output="screen",
                 parameters=[
+                    {"output_topic": "pose"},
                     {"framerate": 25},
                     {"resample": True},
                     {"dataset": "h36m"},

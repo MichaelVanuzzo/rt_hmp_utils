@@ -131,6 +131,7 @@ To add a new HMP model, follow these steps:
 
 | Parameter      | Description                            | Type    | Default       |
 | -------------- | -------------------------------------- | ------- | ------------- |
+| `output_topic` | Output topic for HumanPose messages    | STRING  | `pose`        |
 | `framerate`    | Fps for pose publishing                | INTEGER | 25            |
 | `resample`     | Resample mocap data to match framerate | BOOL    | False         |
 | `dataset`      | Dataset to read the poses from         | STRING  | `h36m`        |
@@ -140,6 +141,8 @@ To add a new HMP model, follow these steps:
 
 | Parameter              | Description                                                      | Type         | Default         |
 | ---------------------- | ---------------------------------------------------------------- | ------------ | --------------- |
+| `input_topic`          | Input topic for HumanPose messages                               | STRING       | `pose`          |
+| `output_topic`         | Output topic for SkeletonGroup messages                          | STRING       | `skeleton_group`|
 | `processor_framerate`  | Framerate at which the processor runs                            | INTEGER      | 10              |
 | `input_framerate`      | Framerate at which the data is expected to be received           | INTEGER      | 25              |
 | `resample_tolerance`   | % tolerance for resampling the data to match the input_framerate | DOUBLE       | 0.0             |

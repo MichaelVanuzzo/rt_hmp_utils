@@ -11,6 +11,8 @@ def generate_launch_description():
                 name="zero_amass_pose_processor",
                 output="screen",
                 parameters=[
+                    {"input_topic": "pose"},
+                    {"output_topic": "skeleton_group"},
                     {"processor_framerate": 25},
                     {"hmp_model": "ZERO"},
                     {

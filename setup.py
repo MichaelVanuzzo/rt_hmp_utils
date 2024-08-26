@@ -24,6 +24,7 @@ setup(
         "console_scripts": [
             "pose_publisher = rt_hmp_utils.pose_publisher:main",
             "pose_processor = rt_hmp_utils.pose_processor:main",
+            "xsens_to_smpl = rt_hmp_utils.xsens_to_smpl:main",
         ],
     },
 )

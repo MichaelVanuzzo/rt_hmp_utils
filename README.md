@@ -152,3 +152,10 @@ To add a new HMP model, follow these steps:
 | `axis_order`           | Order of the output axis, one of [xyz, xzy, yxz, yzx, zxy, zyx]  | STRING       | `xyz`           |
 | `save_prediction`      | If set, a prediction will be saved from this frame               | INTEGER      | -1              |
 | `save_prediction_path` | Directory where the prediction will be saved                     | STRING       | `""`            |
+
+### xsens_to_smpl
+| Parameter                  | Description                                | Type      | Default  |
+| -------------------------- | ------------------------------------------ | --------- | -------- |
+| `input_joint_angles_topic` | `joint angles topic of XSens MVN suit`     | STRING    | `""`     |
+| `input_skeleton_topic`     | `skeleton topic (used to get translation)` | STRING    | `""`     |
+| `output_topic`             | `output topic for HumanPose messages`      | STRING    | `"pose"` |

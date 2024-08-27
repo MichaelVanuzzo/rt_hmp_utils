@@ -13,7 +13,7 @@ def generate_launch_description():
         ("rt_hmp_utils", "zero_amass_pose_processor.launch.py"),
         ("rt_hmp_utils", "xsens_to_smpl.launch.py"),
         ("hiros_skeleton_visualizer", "launch/default.launch.py"),
-        ("anticipation_launch", "bag_play.launch.py"),
+        ("anticipation_launch", "launch/bag_play.launch.py"),
     ]
 
     for package, launch_file in launch_files:

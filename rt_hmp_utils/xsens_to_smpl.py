@@ -1,17 +1,20 @@
 # This Python file uses the following encoding: utf-8
 
 import os
+import numpy as np
 import rclpy
 from rclpy.node import Node
 from rcl_interfaces.msg import ParameterDescriptor as PD
 from rclpy.parameter import Parameter
 from rclpy.qos import QoSProfile, QoSReliabilityPolicy, QoSHistoryPolicy
 
-from geometry_msgs.msg import Point
+from tf2_msgs.msg import TFMessage
+from geometry_msgs.msg import Point, TransformStamped, Transform
 from rt_hmp_interfaces.msg import HumanPose
 from xsens_mvn_driver.msg import JointAngle, JointAngles
 from hiros_skeleton_msgs.msg import StampedSkeleton, Marker
 
+from hmp_utils import RotConverter
 from .xsens_converter.converter.xsens import Xsens
 
 # enable colorized output for ROS2
@@ -80,6 +83,14 @@ class XSensToSmpl(Node):
             qos_profile=qos_profile,
         )
 
+        # create subscription to tf topic
+        self.skeleton_sub = self.create_subscription(
+            msg_type=TFMessage,
+            topic="tf_static",
+            callback=self.tf_callback,
+            qos_profile=qos_profile,
+        )
+
         # create publisher
         self.publisher = self.create_publisher(
             msg_type=HumanPose,
@@ -88,7 +99,8 @@ class XSensToSmpl(Node):
         )
 
         # initialize variables
-        self.trans = [0.0, 0.0, 0.0]
+        self.trans = np.zeros(3)
+        self.tf = np.eye(4)
 
         # log initialization complete
         self.get_logger().info(f"Initialization complete.")
@@ -128,14 +140,61 @@ class XSensToSmpl(Node):
 
     def skeleton_callback(self, msg: StampedSkeleton):
         """
-        Callback function to process skeleton message from k4a and update translation.
+        Callback function to process skeleton message from xsens and update translation.
+        This function gets the position of the first marker in the xsens reference frame and transforms it to the world reference frame.
         """
 
-        # get position of first marker
+        # get position of first marker in the xsens reference frame
         marker: Marker = msg.markers[0]
-        pos: Point = marker.center.pose.position
+        xsens_pos: Point = marker.center.pose.position
+
+        # create array in homogeneous coordinates (x, y, z, 1)
+        hom_pos = np.array([xsens_pos.x, xsens_pos.y, xsens_pos.z, 1])
+
+        # transform position to world reference frame
+        world_pos = np.dot(self.tf, hom_pos)
+
         # update translation
-        self.trans = [pos.x, pos.y, pos.z]
+        self.trans[:] = world_pos[:3]
+
+    def tf_callback(self, msg: TFMessage):
+        """
+        Callback function to process tf messages and update tf variable.
+        This function is used to get the transformation from world to xsens.
+        """
+
+        for tf_stamp in msg.transforms:
+            tf_stamp: TransformStamped
+            # check if child_frame_id and frame_id are correct
+            if (
+                tf_stamp.child_frame_id != "xsens"
+                or tf_stamp.header.frame_id != "world"
+            ):
+                continue
+
+            # get the tf
+            tf: Transform = tf_stamp.transform
+            tf_translation = [
+                tf.translation.x,
+                tf.translation.y,
+                tf.translation.z,
+            ]
+            tf_rotation = [
+                tf.rotation.x,
+                tf.rotation.y,
+                tf.rotation.z,
+                tf.rotation.w,
+            ]
+
+            # convert quaternion to rotation matrix
+            tf_rot_mat = RotConverter.aa2rotmat(RotConverter.quat2aa(tf_rotation))
+
+            # update saved tf
+            self.tf[:3, :3] = tf_rot_mat
+            self.tf[:3, 3] = tf_translation
+
+            # exit when tf is found
+            return
 
 
 def main():

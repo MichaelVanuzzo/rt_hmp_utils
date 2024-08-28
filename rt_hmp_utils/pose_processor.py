@@ -601,6 +601,9 @@ class PoseProcessor(Node):
                 )
                 # add the link to the skeleton
                 skeleton.links.append(link)
+            # set the bounding box center to the pelvis position
+            pelvis_position = skeleton.markers[0].center.pose.position
+            skeleton.bounding_box.center.pose.position = pelvis_position
             # add the skeleton to the skeleton group
             skeleton_group.skeletons.append(skeleton)
 

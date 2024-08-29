@@ -6,6 +6,7 @@ rt_hmp_utils/visualize/*.np*
 
 # statistics
 rt_hmp_utils/stats/*.np*
+rt_hmp_utils/stats/*.txt
 
 # checkpoints
 *.pt

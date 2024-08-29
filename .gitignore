@@ -4,5 +4,8 @@ __pycache__
 # saved predictions in the visualize folder
 rt_hmp_utils/visualize/*.np*
 
+# statistics
+rt_hmp_utils/stats/*.np*
+
 # checkpoints
 *.pt

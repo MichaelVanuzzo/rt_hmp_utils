@@ -154,6 +154,14 @@ class PoseProcessor(Node):
                         type=Parameter.Type.STRING.value,
                     ),
                 ),
+                (
+                    "stats_path",
+                    "",
+                    PD(
+                        description="directory where the statistics will be saved",
+                        type=Parameter.Type.STRING.value,
+                    ),
+                ),
             ],
         )
 
@@ -221,6 +229,13 @@ class PoseProcessor(Node):
         self.old_total_frames = 0
         self.total_frames = 0
 
+        # statistics initialization
+        self.process_times = []
+        self.stats_path = os.path.expanduser(self.get_parameter("stats_path").value)
+        if self.stats_path != "":
+            os.makedirs(self.stats_path, exist_ok=True)
+            self.stats_timer = self.create_timer(1.0, self.save_stats)
+
         # log initialization complete
         self.get_logger().info(f"Initialization complete.")
 
@@ -281,6 +296,7 @@ class PoseProcessor(Node):
         process_fps = 1000 / process_time
 
         self.get_logger().debug(f"[{process_time:.0f}ms|{process_fps:.1f}fps] Predicted rots: {predicted_rots.shape}")
+        self.process_times.append(process_time)
 
         if self.total_frames % self.processor_framerate == 0:
             self.get_logger().info(f"{self.total_frames} frames processed")
@@ -675,6 +691,15 @@ class PoseProcessor(Node):
         orientation.x, orientation.y, orientation.z, orientation.w = rotation
         link.center.pose.orientation = orientation
         return link
+
+    def save_stats(self):
+        """
+        Save various statistics.
+        """
+
+        filename = f"{self.hmp_model.name}_{self.body_model_type}_stats.npy"
+        save_path = os.path.join(self.stats_path, filename)
+        np.save(save_path, self.process_times)
 
 
 def main():

@@ -28,6 +28,7 @@ def generate_launch_description():
                     {
                         "save_prediction_path": "~/rt_ws/src/rt_hmp_utils/rt_hmp_utils/visualize"
                     },
+                    {"stats_path": "~/rt_ws/src/rt_hmp_utils/rt_hmp_utils/stats"},
                 ],
             )
         ]

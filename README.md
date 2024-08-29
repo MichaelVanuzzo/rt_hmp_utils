@@ -155,6 +155,7 @@ To add a new HMP model, follow these steps:
 | `axis_order`           | Order of the output axis, one of [xyz, xzy, yxz, yzx, zxy, zyx]  | STRING       | `xyz`           |
 | `save_prediction`      | If set, a prediction will be saved from this frame               | INTEGER      | -1              |
 | `save_prediction_path` | Directory where the prediction will be saved                     | STRING       | `""`            |
+| `stats_path`           | Directory where the statistics will be saved                     | STRING       | `""`            |
 
 ### xsens_to_smpl
 | Parameter                  | Description                                | Type      | Default  |

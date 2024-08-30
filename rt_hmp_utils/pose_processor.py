@@ -568,8 +568,7 @@ class PoseProcessor(Node):
             keypoints = self.fk_processor.compute_fk(rots, root_translation=trans)
 
         # scale the keypoints
-        if self.body_model_type == "h36m":
-            keypoints *= self.output_scale_factor
+        keypoints *= self.output_scale_factor
 
         # get the rots in quaternion notation
         quat_rots = RotConverter.aa2quat(rots)

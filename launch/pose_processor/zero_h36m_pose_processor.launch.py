@@ -22,7 +22,7 @@ def generate_launch_description():
                     {"skeleton_offset": [0.3, 0.0, 0.0]},
                     {"fixed_offset": [0.0, 1.0, 0.0]},
                     {"ignore_output_trans": True},
-                    {"axis_order": "xzy"},
+                    {"axis_order": "yzx"},
                     {"save_prediction": 75},
                     {
                         "save_prediction_path": "~/rt_ws/src/rt_hmp_utils/rt_hmp_utils/visualize"

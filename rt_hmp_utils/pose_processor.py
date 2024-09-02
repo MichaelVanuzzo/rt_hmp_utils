@@ -134,7 +134,7 @@ class PoseProcessor(Node):
                     "axis_order",
                     "xyz",
                     PD(
-                        description="order of the output axis, one of [xyz, xzy, yxz, yzx, zxy, zyx]. Omit this parameter or use 'xyz' for the default order.",
+                        description="order of the output axis, one of [xyz, yzx, zxy] (right-handed coordinate system). Omit this parameter or use 'xyz' for the default order.",
                         type=Parameter.Type.STRING.value,
                     ),
                 ),
@@ -201,8 +201,10 @@ class PoseProcessor(Node):
         self.fixed_offset = np.array(self.get_parameter("fixed_offset").value)
         self.ignore_output_trans = self.get_parameter("ignore_output_trans").value
         self.axis_order: str = self.get_parameter("axis_order").value.lower()
-        if self.axis_order not in ["xyz", "xzy", "yxz", "yzx", "zxy", "zyx"]:
-            self.get_logger().error(f"Invalid axis order: {self.axis_order}. Use one among [xyz, xzy, yxz, yzx, zxy, zyx]")
+        if self.axis_order not in ["xyz", "yzx", "zxy"]:
+            self.get_logger().error(
+                f"Invalid axis order: {self.axis_order}. Use one among [xyz, yzx, zxy]."
+            )
             sys.exit()
         self.axis_order = [self.axis_order.index(axis) for axis in "xyz"]
 

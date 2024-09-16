@@ -206,7 +206,8 @@ class PoseProcessor(Node):
                 f"Invalid axis order: {self.axis_order}. Use one among [xyz, yzx, zxy]."
             )
             sys.exit()
-        self.axis_order = [self.axis_order.index(axis) for axis in "xyz"]
+        self.axis_order_direct = [self.axis_order.index(axis) for axis in "xyz"]
+        self.axis_order_reverse = ["xyz".index(axis) for axis in self.axis_order]
 
         # save prediction initialization
         self.save_prediction = self.get_parameter("save_prediction").value
@@ -660,7 +661,9 @@ class PoseProcessor(Node):
         marker.id = id
         marker.name = body_costants.JOINT_NAMES[id]
         center_position = Point()
-        center_position.x, center_position.y, center_position.z = position[self.axis_order]
+        center_position.x, center_position.y, center_position.z = position[
+            self.axis_order_direct
+        ]
         marker.center.pose.position = center_position
         return marker
 

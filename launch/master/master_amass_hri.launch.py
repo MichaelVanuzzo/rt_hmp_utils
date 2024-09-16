@@ -12,7 +12,7 @@ def generate_launch_description():
     launch_files = [
         ("rt_hmp_utils", "amass_pose_publisher.launch.py"),
         ("rt_hmp_utils", "hri_amass_pose_processor.launch.py"),
-        ("hiros_skeleton_visualizer", "launch/default.launch.py"),
+        ("hiros_skeleton_group_visualizer", "launch/default.launch.py"),
     ]
 
     for package, launch_file in launch_files:

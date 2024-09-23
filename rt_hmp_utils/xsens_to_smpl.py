@@ -14,7 +14,7 @@ from rt_hmp_interfaces.msg import HumanPose
 from xsens_mvn_driver.msg import JointAngle, JointAngles
 from hiros_skeleton_msgs.msg import StampedSkeleton, Marker
 
-from hmp_utils import RotConverter
+from hmp_utils import RotConverter, SmplConstants, IK, TfUtils
 from .xsens_converter.converter.xsens import Xsens
 
 # enable colorized output for ROS2
@@ -67,13 +67,13 @@ class XSensToSmpl(Node):
             reliability=QoSReliabilityPolicy.RELIABLE,
         )
 
-        # create subscription to joint_angles topic
-        self.joint_angles_sub = self.create_subscription(
-            msg_type=JointAngles,
-            topic=self.get_parameter("input_joint_angles_topic").value,
-            callback=self.joint_angles_callback,
-            qos_profile=qos_profile,
-        )
+        # # create subscription to joint_angles topic
+        # self.joint_angles_sub = self.create_subscription(
+        #     msg_type=JointAngles,
+        #     topic=self.get_parameter("input_joint_angles_topic").value,
+        #     callback=self.joint_angles_callback,
+        #     qos_profile=qos_profile,
+        # )
 
         # create subscription to skeleton topic
         self.skeleton_sub = self.create_subscription(
@@ -147,15 +147,106 @@ class XSensToSmpl(Node):
         # get position of first marker in the xsens reference frame
         marker: Marker = msg.markers[0]
         xsens_pos: Point = marker.center.pose.position
+        xsens_pos = [xsens_pos.x, xsens_pos.y, xsens_pos.z]
 
-        # create array in homogeneous coordinates (x, y, z, 1)
-        hom_pos = np.array([xsens_pos.x, xsens_pos.y, xsens_pos.z, 1])
+        self.trans = TfUtils.apply_transformation(self.tf, xsens_pos)
 
-        # transform position to world reference frame
-        world_pos = np.dot(self.tf, hom_pos)
+        # get joints using inverse kinematic from markers position
+        smpl_joints = self.get_joints_with_ik(msg)
 
-        # update translation
-        self.trans[:] = world_pos[:3]
+        # create HumanPose message
+        pose_msg = HumanPose()
+        pose_msg.header.stamp = (
+            self.get_clock().now().to_msg()
+        )  # NOTE: which time to use?
+        pose_msg.body_model_type = "smpl"
+        pose_msg.trans.x, pose_msg.trans.y, pose_msg.trans.z = self.trans.squeeze()
+        pose_msg.num_joints = smpl_joints.shape[0]
+        pose_msg.rots = smpl_joints.flatten().tolist()
+
+        # publish HumanPose message
+        self.publisher.publish(pose_msg)
+
+    def get_joints_with_ik(self, msg: StampedSkeleton):
+        """
+        This function converts the xsens markers to the smpl format and then performs inverse kinematic to compute the joints angles
+        """
+
+        # save xsens markers with smpl order
+        smpl_markers = np.zeros([Xsens.Joints.NUM_KEYPOINTS, 3])
+        # NOTE: skip the first marker because xsens has an extra spine marker compared to smpl
+        for marker_num in range(1, len(msg.markers)):
+            # get the smpl number of the current marker
+            smpl_num = Xsens.Joints.get_smpl_num_from_xsens_num(marker_num - 1)
+            # get marker coordinates
+            marker: Marker = msg.markers[marker_num]
+            pos: Point = marker.center.pose.position
+            # save coordinates in the array
+            smpl_markers[smpl_num] = [pos.x, pos.y, pos.z]
+
+        # get the transformation that aligns the first three markers to the smpl offsets
+        H = self.compute_align_transformation(
+            smpl_markers[:3], Xsens.Joints.OFFSETS[:3]
+        )
+
+        # apply the transformation to the markers
+        smpl_markers = TfUtils.apply_transformation(H, smpl_markers)
+
+        # compute IK
+        smpl_joints = IK.xyz_to_aa(
+            xyz_positions=smpl_markers,
+            body_constants=SmplConstants,
+            joints_to_ignore=[10, 11, 15, 20, 21, 22, 23],
+        )
+
+        return smpl_joints
+
+    # NOTE: AI generated function, might be wrong
+    @staticmethod
+    def compute_align_transformation(
+        initial_points: np.ndarray,
+        target_points: np.ndarray,
+    ) -> np.ndarray:
+        """
+        Compute the best transformation that moves three points [a,b,c] to another three points [x,y,z].
+
+        ---
+        ### Args:
+        - initial_points (np.ndarray): Array of the three initial points [a, b, c]
+        - target_points (np.ndarray): Array of the three target points [x, y, z]
+
+        ---
+        ### Returns:
+        H (np.ndarray): 4x4 homogeneous matrix that represent the transformation
+        """
+
+        # Compute centroids of initial_points and target_points
+        initial_centroid = np.mean(initial_points, axis=0)
+        target_centroid = np.mean(target_points, axis=0)
+
+        # Center the points (remove the translation component)
+        initial_points_centered = initial_points - initial_centroid
+        target_points_centered = target_points - target_centroid
+
+        # Compute the optimal rotation matrix using Singular Value Decomposition (SVD)
+        M = initial_points_centered.T @ target_points_centered
+        U, S, Vt = np.linalg.svd(M)
+        R = Vt.T @ U.T
+
+        # Special reflection case: handle improper rotations (det(R) == -1)
+        if np.linalg.det(R) < 0:
+            Vt[2, :] *= -1
+            R = Vt.T @ U.T
+
+        # Compute the translation
+        t = target_centroid - R @ initial_centroid
+
+        # Build the 4x4 homogeneous transformation matrix
+        H = np.eye(4)
+        H[:3, :3] = R
+        H[:3, 3] = t
+
+        return H
 
     def tf_callback(self, msg: TFMessage):
         """

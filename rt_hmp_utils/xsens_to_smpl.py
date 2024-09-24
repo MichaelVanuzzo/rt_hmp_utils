@@ -137,26 +137,8 @@ class XSensToSmpl(Node):
         This function gets the position of the first marker in the xsens reference frame and transforms it to the world reference frame.
         """
 
-        # get position of first marker in the xsens reference frame
-        marker: Marker = msg.markers[0]
-        xsens_pos: Point = marker.center.pose.position
-        xsens_pos = [xsens_pos.x, xsens_pos.y, xsens_pos.z]
-
-        # get tf from source to target
-        try:
-            tf: TransformStamped = self.tf_buffer.lookup_transform(
-                self.tf_target_frame,
-                self.tf_source_frame,
-                Time(),
-            )
-            H = self.tf2H(tf)
-        except TransformException as ex:
-            self.get_logger().debug(
-                f"Could not transform {self.tf_target_frame} to {self.tf_source_frame}: {ex}"
-            )
-            H = np.eye(4)
-
-        self.trans = TfUtils.apply_transformation(H, xsens_pos)
+        # get position of the pelvis marker in the world reference frame
+        self.trans = self.get_marker_trans(marker=msg.markers[0])
 
         # get joints using inverse kinematic from markers position
         smpl_joints = self.get_joints_with_ik(msg)
@@ -303,6 +285,40 @@ class XSensToSmpl(Node):
         pose_msg.num_joints = rots.shape[0]
         pose_msg.rots = rots.flatten().tolist()
         return pose_msg
+
+    def get_marker_trans(self, marker: Marker) -> np.ndarray:
+        """
+        This function returns the position of the passed marker in the world reference frame (if a tf is available)
+
+        ---
+        ### Args:
+        - marker (Marker): the marker which holds the position in the xsens reference frame
+
+        ---
+        ### Returns:
+        - np.ndarray: the position in the world frame with shape (1, 3)
+        """
+
+        # get position of the marker in the xsens reference frame
+        xsens_pos: Point = marker.center.pose.position
+        xsens_pos = [xsens_pos.x, xsens_pos.y, xsens_pos.z]
+
+        # get tf from source to target
+        try:
+            tf: TransformStamped = self.tf_buffer.lookup_transform(
+                self.tf_target_frame,
+                self.tf_source_frame,
+                Time(),
+            )
+            H = self.tf2H(tf)
+        except TransformException as ex:
+            self.get_logger().debug(
+                f"Could not transform {self.tf_target_frame} to {self.tf_source_frame}: {ex}"
+            )
+            H = np.eye(4)
+
+        # return position of the marker in the world reference frame
+        return TfUtils.apply_transformation(H, xsens_pos)
 
 
 def main():

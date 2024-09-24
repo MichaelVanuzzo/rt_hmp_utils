@@ -564,11 +564,16 @@ class PoseProcessor(Node):
         # add the offsets to trans
         trans += offsets
 
+        # change axis order for trans
+        trans = trans[:, :, self.axis_order_reverse]
+
         # get the keypoints positions by applying the forward kinematic
         if self.skip_forward_kinematic:
             keypoints = rots + np.repeat(trans, self.num_joints, axis=1)
         else:
-            keypoints = self.fk_processor.compute_fk(rots, root_translation=trans)
+            keypoints = self.fk_processor.compute_fk(
+                rots, root_translation=trans, apply_root_rotation=True
+            )
 
         # scale the keypoints
         keypoints *= self.output_scale_factor

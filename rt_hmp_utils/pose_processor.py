@@ -291,6 +291,12 @@ class PoseProcessor(Node):
         start_time = time.time()
         try:
             predicted_rots, predicted_trans = self.processor.process(rots, trans)
+            # use zero velocity for predicted trans if the model doesn't provide them
+            if predicted_trans is None:
+                last_frame_trans = np.expand_dims(trans[-1], axis=0)
+                predicted_trans = np.repeat(
+                    last_frame_trans, self.output_frames, axis=0
+                )
         except Exception as e:
             self.get_logger().error(f"{e}: {traceback.format_exc()}")
             return

@@ -126,14 +126,7 @@ class XSensToSmpl(Node):
         joints_aa = joint_group.to_aa()
 
         # create HumanPose message
-        pose_msg = HumanPose()
-        pose_msg.header.stamp = (
-            self.get_clock().now().to_msg()
-        )  # NOTE: which time to use?
-        pose_msg.body_model_type = "smpl"
-        pose_msg.trans.x, pose_msg.trans.y, pose_msg.trans.z = self.trans
-        pose_msg.num_joints = joints_aa.shape[0]
-        pose_msg.rots = joints_aa.flatten().tolist()
+        pose_msg = self.create_human_pose_msg(self.trans.squeeze(), joints_aa)
 
         # publish HumanPose message
         self.publisher.publish(pose_msg)
@@ -169,14 +162,7 @@ class XSensToSmpl(Node):
         smpl_joints = self.get_joints_with_ik(msg)
 
         # create HumanPose message
-        pose_msg = HumanPose()
-        pose_msg.header.stamp = (
-            self.get_clock().now().to_msg()
-        )  # NOTE: which time to use?
-        pose_msg.body_model_type = "smpl"
-        pose_msg.trans.x, pose_msg.trans.y, pose_msg.trans.z = self.trans.squeeze()
-        pose_msg.num_joints = smpl_joints.shape[0]
-        pose_msg.rots = smpl_joints.flatten().tolist()
+        pose_msg = self.create_human_pose_msg(self.trans.squeeze(), smpl_joints)
 
         # publish HumanPose message
         self.publisher.publish(pose_msg)
@@ -293,6 +279,30 @@ class XSensToSmpl(Node):
         H[:3, 3] = translation
 
         return H
+
+    def create_human_pose_msg(self, trans: np.ndarray, rots: np.ndarray) -> HumanPose:
+        """
+        This functions creates a HumanPose object with the provided trans and rots
+
+        ---
+        ### Args:
+        - trans (np.ndarray): array with the body translation (x, y, z)
+        - rots (np.ndarray): array with the rotation of each joint, with shape (num_joints, 3)
+
+        ---
+        ### Returns:
+        - pose_msg (HumanPose): the HumanPose object
+        """
+
+        pose_msg = HumanPose()
+        pose_msg.header.stamp = (
+            self.get_clock().now().to_msg()
+        )  # NOTE: which time to use?
+        pose_msg.body_model_type = "smpl"
+        pose_msg.trans.x, pose_msg.trans.y, pose_msg.trans.z = trans
+        pose_msg.num_joints = rots.shape[0]
+        pose_msg.rots = rots.flatten().tolist()
+        return pose_msg
 
 
 def main():

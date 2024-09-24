@@ -141,6 +141,9 @@ class XSensToSmpl(Node):
         # get position of the pelvis marker in the world reference frame
         self.trans = self.get_marker_trans(marker=msg.markers[0])
 
+        # subtract the smpl pelvis offset to make the pelvis coincide with the StampedSkeleton's
+        self.trans -= SmplConstants.OFFSETS[0]
+
         # get joints using inverse kinematic from markers position
         smpl_joints = self.get_joints_with_ik(msg)
 

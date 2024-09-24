@@ -304,6 +304,22 @@ class XSensToSmpl(Node):
         xsens_pos = [xsens_pos.x, xsens_pos.y, xsens_pos.z]
 
         # get tf from source to target
+        H = self.get_H_matrix()
+
+        # return position of the marker in the world reference frame
+        return TfUtils.apply_transformation(H, xsens_pos)
+
+
+    def get_H_matrix(self) -> np.ndarray:
+        """
+        This function returns the homogeneous matrix that represent the transformation
+        from the source_frame to the target_frame. Returns identity if the tf cannot be found.
+
+        ---
+        ### Returns:
+        - H (np.ndarray): 4x4 homgeneous matrix
+        """
+
         try:
             tf: TransformStamped = self.tf_buffer.lookup_transform(
                 self.tf_target_frame,
@@ -316,9 +332,7 @@ class XSensToSmpl(Node):
                 f"Could not transform {self.tf_target_frame} to {self.tf_source_frame}: {ex}"
             )
             H = np.eye(4)
-
-        # return position of the marker in the world reference frame
-        return TfUtils.apply_transformation(H, xsens_pos)
+        return H
 
 
 def main():

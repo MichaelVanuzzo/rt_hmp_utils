@@ -3,13 +3,16 @@
 import os
 import numpy as np
 import rclpy
+from rclpy.time import Time
 from rclpy.node import Node
 from rcl_interfaces.msg import ParameterDescriptor as PD
 from rclpy.parameter import Parameter
 from rclpy.qos import QoSProfile, QoSReliabilityPolicy, QoSHistoryPolicy
 
-from tf2_msgs.msg import TFMessage
-from geometry_msgs.msg import Point, TransformStamped, Transform
+from tf2_ros import TransformException
+from tf2_ros.buffer import Buffer
+from tf2_ros.transform_listener import TransformListener
+from geometry_msgs.msg import Point, TransformStamped, Vector3, Quaternion
 from rt_hmp_interfaces.msg import HumanPose
 from xsens_mvn_driver.msg import JointAngle, JointAngles
 from hiros_skeleton_msgs.msg import StampedSkeleton, Marker
@@ -83,14 +86,6 @@ class XSensToSmpl(Node):
             qos_profile=qos_profile,
         )
 
-        # create subscription to tf topic
-        self.skeleton_sub = self.create_subscription(
-            msg_type=TFMessage,
-            topic="tf_static",
-            callback=self.tf_callback,
-            qos_profile=qos_profile,
-        )
-
         # create publisher
         self.publisher = self.create_publisher(
             msg_type=HumanPose,
@@ -98,9 +93,14 @@ class XSensToSmpl(Node):
             qos_profile=QoSProfile(depth=10),
         )
 
+        # tf variables
+        self.tf_buffer = Buffer()
+        self.tf_listener = TransformListener(self.tf_buffer, self)
+        self.tf_target_frame = "world"
+        self.tf_source_frame = "xsens"
+
         # initialize variables
         self.trans = np.zeros(3)
-        self.tf = np.eye(4)
 
         # log initialization complete
         self.get_logger().info(f"Initialization complete.")
@@ -149,7 +149,21 @@ class XSensToSmpl(Node):
         xsens_pos: Point = marker.center.pose.position
         xsens_pos = [xsens_pos.x, xsens_pos.y, xsens_pos.z]
 
-        self.trans = TfUtils.apply_transformation(self.tf, xsens_pos)
+        # get tf from source to target
+        try:
+            tf: TransformStamped = self.tf_buffer.lookup_transform(
+                self.tf_target_frame,
+                self.tf_source_frame,
+                Time(),
+            )
+            H = self.tf2H(tf)
+        except TransformException as ex:
+            self.get_logger().debug(
+                f"Could not transform {self.tf_target_frame} to {self.tf_source_frame}: {ex}"
+            )
+            H = np.eye(4)
+
+        self.trans = TfUtils.apply_transformation(H, xsens_pos)
 
         # get joints using inverse kinematic from markers position
         smpl_joints = self.get_joints_with_ik(msg)
@@ -248,44 +262,37 @@ class XSensToSmpl(Node):
 
         return H
 
-    def tf_callback(self, msg: TFMessage):
+    @staticmethod
+    def tf2H(tf: TransformStamped) -> np.ndarray:
         """
-        Callback function to process tf messages and update tf variable.
-        This function is used to get the transformation from world to xsens.
+        This function transforms a ROS2 TransformStamped object to a 4x4 numpy matrix
+
+        ---
+        ### Args:
+        - tf (TransformStamped): input tf object
+
+        ---
+        ### Returns:
+        - H (np.ndarray): 4x4 homogeneous matrix
         """
 
-        for tf_stamp in msg.transforms:
-            tf_stamp: TransformStamped
-            # check if child_frame_id and frame_id are correct
-            if (
-                tf_stamp.child_frame_id != "xsens"
-                or tf_stamp.header.frame_id != "world"
-            ):
-                continue
+        # get translation and rotation as Vector3 and Quaternion
+        trans_vec: Vector3 = tf.transform.translation
+        rot_quat: Quaternion = tf.transform.rotation
 
-            # get the tf
-            tf: Transform = tf_stamp.transform
-            tf_translation = [
-                tf.translation.x,
-                tf.translation.y,
-                tf.translation.z,
-            ]
-            tf_rotation = [
-                tf.rotation.x,
-                tf.rotation.y,
-                tf.rotation.z,
-                tf.rotation.w,
-            ]
+        # convert translation and rotation to lists
+        translation = [trans_vec.x, trans_vec.y, trans_vec.z]
+        rot_quat = [rot_quat.x, rot_quat.y, rot_quat.z, rot_quat.w]
 
-            # convert quaternion to rotation matrix
-            tf_rot_mat = RotConverter.aa2rotmat(RotConverter.quat2aa(tf_rotation))
+        # convert quaternion to rotation matrix
+        rot_mat = RotConverter.aa2rotmat(RotConverter.quat2aa(rot_quat))
 
-            # update saved tf
-            self.tf[:3, :3] = tf_rot_mat
-            self.tf[:3, 3] = tf_translation
+        # create 4x4 H matrix
+        H = np.eye(4)
+        H[:3, :3] = rot_mat
+        H[:3, 3] = translation
 
-            # exit when tf is found
-            return
+        return H
 
 
 def main():

@@ -2,6 +2,7 @@
 
 import os
 import numpy as np
+from typing import Union
 import rclpy
 from rclpy.time import Time
 from rclpy.node import Node
@@ -15,7 +16,7 @@ from tf2_ros.transform_listener import TransformListener
 from geometry_msgs.msg import Point, TransformStamped, Vector3, Quaternion
 from rt_hmp_interfaces.msg import HumanPose
 from xsens_mvn_driver.msg import JointAngle, JointAngles
-from hiros_skeleton_msgs.msg import StampedSkeleton, Marker
+from hiros_skeleton_msgs.msg import StampedSkeleton, Marker, Link
 
 from hmp_utils import RotConverter, SmplConstants, IK, TfUtils
 from .xsens_converter.converter.xsens import Xsens
@@ -134,7 +135,7 @@ class XSensToSmpl(Node):
     def skeleton_callback(self, msg: StampedSkeleton):
         """
         Callback function to process skeleton message from xsens and update translation.
-        This function gets the position of the first marker in the xsens reference frame and transforms it to the world reference frame.
+        It also publishes a HumanPose message with the joints computed via inverse kinematics.
         """
 
         # get position of the pelvis marker in the world reference frame
@@ -142,6 +143,11 @@ class XSensToSmpl(Node):
 
         # get joints using inverse kinematic from markers position
         smpl_joints = self.get_joints_with_ik(msg)
+
+        # get orientation of the first link and save it in the pelvis joint (not computed from ik)
+        smpl_joints[0] = self.get_link_rot(
+            link=msg.links[0], euler_correction=[90, 0, 180]
+        )
 
         # create HumanPose message
         pose_msg = self.create_human_pose_msg(self.trans.squeeze(), smpl_joints)
@@ -309,6 +315,45 @@ class XSensToSmpl(Node):
         # return position of the marker in the world reference frame
         return TfUtils.apply_transformation(H, xsens_pos)
 
+    def get_link_rot(
+        self,
+        link: Link,
+        euler_correction: Union[list, np.ndarray] = [0, 0, 0],
+    ) -> np.ndarray:
+        """
+        This function returns the orientation of a Link in axis-angle format.
+        The orientation will be altered by the euler_correction parameter if given.
+
+        ---
+        ### Args:
+        - link (Link): the link which holds the orientation
+        - euler_correction (list, np.ndarray): the correction in degrees to apply,
+            the euler sequence is ZXY and the default value is [0, 0, 0] (no correction)
+
+        ---
+        ### Returns:
+        - np.ndarray: the orientation of the link in the axis-angle format
+        """
+
+        # get orientation of the link to get the orientation of the skeleton
+        link_quat: Quaternion = link.center.pose.orientation
+        link_quat = [link_quat.x, link_quat.y, link_quat.z, link_quat.w]
+
+        # add the correction matrix
+        link_rot_mat = RotConverter.aa2rotmat(RotConverter.quat2aa(link_quat))
+        correction_rot_mat = RotConverter.euler2rotmat(
+            euler_correction, eul_degrees=True
+        )
+        link_rot_mat = link_rot_mat @ correction_rot_mat
+
+        # get tf from source to target
+        H = self.get_H_matrix()
+
+        # change reference from xsens to world
+        link_rot_mat = H[:3, :3] @ link_rot_mat
+
+        # return orientation in axis-angle
+        return RotConverter.rotmat2aa(link_rot_mat)
 
     def get_H_matrix(self) -> np.ndarray:
         """

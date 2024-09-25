@@ -131,6 +131,14 @@ class PoseProcessor(Node):
                     ),
                 ),
                 (
+                    "apply_root_rotation",
+                    True,
+                    PD(
+                        description="apply the root rotation to the forward kinematic",
+                        type=Parameter.Type.BOOL.value,
+                    ),
+                ),
+                (
                     "axis_order",
                     "xyz",
                     PD(
@@ -200,6 +208,7 @@ class PoseProcessor(Node):
         self.skeleton_offset = np.array(self.get_parameter("skeleton_offset").value)
         self.fixed_offset = np.array(self.get_parameter("fixed_offset").value)
         self.ignore_output_trans = self.get_parameter("ignore_output_trans").value
+        self.apply_root_rotation = self.get_parameter("apply_root_rotation").value
         self.axis_order: str = self.get_parameter("axis_order").value.lower()
         if self.axis_order not in ["xyz", "yzx", "zxy"]:
             self.get_logger().error(
@@ -578,7 +587,9 @@ class PoseProcessor(Node):
             keypoints = rots + np.repeat(trans, self.num_joints, axis=1)
         else:
             keypoints = self.fk_processor.compute_fk(
-                rots, root_translation=trans, apply_root_rotation=True
+                rots,
+                root_translation=trans,
+                apply_root_rotation=self.apply_root_rotation,
             )
 
         # scale the keypoints

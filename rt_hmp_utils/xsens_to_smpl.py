@@ -342,6 +342,13 @@ class XSensToSmpl(Node):
         link_quat: Quaternion = link.center.pose.orientation
         link_quat = [link_quat.x, link_quat.y, link_quat.z, link_quat.w]
 
+        # check for NaN values
+        if any(np.isnan(link_quat)):
+            self.get_logger().warn(
+                f"Link quaternion contains NaN values: {link_quat}, returning zeros as orientation"
+            )
+            return np.zeros(3)
+
         # add the correction matrix
         link_rot_mat = RotConverter.aa2rotmat(RotConverter.quat2aa(link_quat))
         correction_rot_mat = RotConverter.euler2rotmat(

@@ -146,6 +146,14 @@ class PoseProcessor(Node):
                         type=Parameter.Type.STRING.value,
                     ),
                 ),
+                (  # using -999 as a default value to publish all indices since empty lists are not allowed
+                    "indices_to_publish",
+                    [-999],
+                    PD(
+                        description="list of indices of the prediction to publish. Use [-999] to publish all indices.",
+                        type=Parameter.Type.INTEGER_ARRAY.value,
+                    ),
+                ),
                 (
                     "save_prediction",
                     -1,
@@ -217,6 +225,9 @@ class PoseProcessor(Node):
             sys.exit()
         self.axis_order_direct = [self.axis_order.index(axis) for axis in "xyz"]
         self.axis_order_reverse = ["xyz".index(axis) for axis in self.axis_order]
+        self.indices_to_publish = self.get_parameter("indices_to_publish").value
+        if self.indices_to_publish == [-999]:
+            self.indices_to_publish = list(range(self.output_frames))
 
         # save prediction initialization
         self.save_prediction = self.get_parameter("save_prediction").value
@@ -613,6 +624,10 @@ class PoseProcessor(Node):
         skeleton_group.header.stamp = last_msg_time.to_msg()
         skeleton_group.header.frame_id = "world"
         for i in range(keypoints.shape[0]):
+            # check if the index is in the indices_to_publish list
+            if i not in self.indices_to_publish:
+                continue
+
             # create the Skeleton message for the i-th frame
             skeleton = Skeleton()
             skeleton.id = i

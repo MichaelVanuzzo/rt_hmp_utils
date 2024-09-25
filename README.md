@@ -139,24 +139,27 @@ To add a new HMP model, follow these steps:
 
 ### pose_processor
 
-| Parameter              | Description                                                      | Type         | Default         |
-| ---------------------- | ---------------------------------------------------------------- | ------------ | --------------- |
-| `input_topic`          | Input topic for HumanPose messages                               | STRING       | `pose`          |
-| `output_topic`         | Output topic for SkeletonGroup messages                          | STRING       | `skeleton_group`|
-| `processor_framerate`  | Framerate at which the processor runs                            | INTEGER      | 10              |
-| `input_framerate`      | Framerate at which the data is expected to be received           | INTEGER      | 25              |
-| `resample_tolerance`   | % tolerance for resampling the data to match the input_framerate | DOUBLE       | 0.0             |
-| `hmp_model`            | HMP model to use                                                 | STRING       | `PVRED`         |
-| `config_file`          | Path to the config file of the HMP model                         | STRING       | `""`            |
-| `output_scale_factor`  | Scale factor to apply to the output keypoints                    | DOUBLE       | 1.0             |
-| `skeleton_offset`      | [x, y, z] distances between each output skeleton                 | DOUBLE_ARRAY | [0.0, 0.0, 0.0] |
-| `fixed_offset`         | [x, y, z] fixed offset added to each output skeleton             | DOUBLE_ARRAY | [0.0, 0.0, 0.0] |
-| `ignore_output_trans`  | Don't add the model's output trans to the output keypoints       | BOOL         | True            |
-| `apply_root_rotation`  | Apply the root rotation to the forward kinematic                 | BOOL         | True            |
-| `axis_order`           | Order of the output axis, one of [xyz, yzx, zxy] (right-handed)  | STRING       | `xyz`           |
-| `save_prediction`      | If set, a prediction will be saved from this frame               | INTEGER      | -1              |
-| `save_prediction_path` | Directory where the prediction will be saved                     | STRING       | `""`            |
-| `stats_path`           | Directory where the statistics will be saved                     | STRING       | `""`            |
+| Parameter              | Description                                                      | Type          | Default         |
+| ---------------------- | ---------------------------------------------------------------- | ------------- | --------------- |
+| `input_topic`          | Input topic for HumanPose messages                               | STRING        | `pose`          |
+| `output_topic`         | Output topic for SkeletonGroup messages                          | STRING        | `skeleton_group`|
+| `processor_framerate`  | Framerate at which the processor runs                            | INTEGER       | 10              |
+| `input_framerate`      | Framerate at which the data is expected to be received           | INTEGER       | 25              |
+| `resample_tolerance`   | % tolerance for resampling the data to match the input_framerate | DOUBLE        | 0.0             |
+| `hmp_model`            | HMP model to use                                                 | STRING        | `PVRED`         |
+| `config_file`          | Path to the config file of the HMP model                         | STRING        | `""`            |
+| `output_scale_factor`  | Scale factor to apply to the output keypoints                    | DOUBLE        | 1.0             |
+| `skeleton_offset`      | [x, y, z] distances between each output skeleton                 | DOUBLE_ARRAY  | [0.0, 0.0, 0.0] |
+| `fixed_offset`         | [x, y, z] fixed offset added to each output skeleton             | DOUBLE_ARRAY  | [0.0, 0.0, 0.0] |
+| `ignore_output_trans`  | Don't add the model's output trans to the output keypoints       | BOOL          | True            |
+| `apply_root_rotation`  | Apply the root rotation to the forward kinematic                 | BOOL          | True            |
+| `axis_order`           | Order of the output axis, one of [xyz, yzx, zxy] (right-handed)  | STRING        | `xyz`           |
+| `indices_to_publish`   | List of indices of the prediction to publish (-999 for all)*     | INTEGER_ARRAY | [-999]          |
+| `save_prediction`      | If set, a prediction will be saved from this frame               | INTEGER       | -1              |
+| `save_prediction_path` | Directory where the prediction will be saved                     | STRING        | `""`            |
+| `stats_path`           | Directory where the statistics will be saved                     | STRING        | `""`            |
+
+*Only positive indices are considered. [-999] is used to publish all the predictions because empty lists are not allowed as ROS2 parameters.
 
 ### xsens_to_smpl
 | Parameter                  | Description                                | Type      | Default  |

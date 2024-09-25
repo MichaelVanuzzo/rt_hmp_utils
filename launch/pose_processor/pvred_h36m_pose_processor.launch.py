@@ -13,6 +13,7 @@ def generate_launch_description():
                 parameters=[
                     {"input_topic": "pose"},
                     {"output_topic": "skeleton_group"},
+                    {"processor_framerate": 3},
                     {"input_framerate": 25},
                     {"resample_tolerance": 5.0},
                     {"hmp_model": "PVRED"},
@@ -23,7 +24,9 @@ def generate_launch_description():
                     {"skeleton_offset": [0.3, 0.0, 0.0]},
                     {"fixed_offset": [0.0, 1.0, 0.0]},
                     {"ignore_output_trans": True},
+                    {"apply_root_rotation": False},
                     {"axis_order": "yzx"},
+                    {"indices_to_publish": [-999]},
                     {"save_prediction": 75},
                     {
                         "save_prediction_path": "~/rt_ws/src/rt_hmp_utils/rt_hmp_utils/visualize"

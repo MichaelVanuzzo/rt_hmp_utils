@@ -18,7 +18,7 @@ from rt_hmp_interfaces.msg import HumanPose
 from xsens_mvn_driver.msg import JointAngle, JointAngles
 from hiros_skeleton_msgs.msg import StampedSkeleton, Marker, Link
 
-from hmp_utils import RotConverter, SmplConstants, IK, TfUtils
+from hmp_utils import RotConverter, SmplConstants, InverseKinematics, TfUtils
 from .xsens_converter.converter.xsens import Xsens
 
 # enable colorized output for ROS2
@@ -99,6 +99,10 @@ class XSensToSmpl(Node):
         self.tf_listener = TransformListener(self.tf_buffer, self)
         self.tf_target_frame = "world"
         self.tf_source_frame = "xsens"
+
+        # initialize inverse kinematics
+        self.ik = InverseKinematics(SmplConstants.OFFSETS, SmplConstants.PARENTS)
+        self.ik.set_body_model_type(SmplConstants.BODY_MODEL_TYPE)
 
         # initialize variables
         self.trans = np.zeros(3)
@@ -184,11 +188,13 @@ class XSensToSmpl(Node):
         smpl_markers = TfUtils.apply_transformation(H, smpl_markers)
 
         # compute IK
-        smpl_joints = IK.xyz_to_aa(
-            xyz_positions=smpl_markers,
-            body_constants=SmplConstants,
-            joints_to_ignore=[10, 11, 15, 20, 21, 22, 23],
+        smpl_joints = self.ik.compute_ik(
+            smpl_markers,
+            range(SmplConstants.NUM_KEYPOINTS),
         )
+
+        # ignore wrists joints (bad result)
+        smpl_joints[(20, 21), :] = [0, 0, 0]
 
         return smpl_joints
 

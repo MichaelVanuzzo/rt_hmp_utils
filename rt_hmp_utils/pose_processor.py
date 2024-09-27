@@ -321,6 +321,9 @@ class PoseProcessor(Node):
 
         # resample the data if needed, keep the original if not
         rots, trans = self.resample_if_needed()
+        if rots is None or trans is None:
+            # the time window of the arrived frames is not wide enough
+            return
 
         # process the buffers with the hmp model
         start_time = time.time()
@@ -435,19 +438,35 @@ class PoseProcessor(Node):
         - `trans` (np.ndarray): Resampled or original translations.
         """
 
-        # set the rots and trans in the local variables
-        rots = self.rots
-        trans = self.trans
+        # set the last input_frames of rots and trans in the local variables
+        rots = self.rots[-self.input_frames :]
+        trans = self.trans[-self.input_frames :]
 
         # resample the data if the resample_tolerance is set and it is necessary
         if self.resample_tolerance > 0:
+
+            # check if the time window of the arrived frames is wide enough
+            time_interval = np.timedelta64(
+                int(self.input_frames / self.model_input_framerate * 1e9), "ns"
+            )
+            times = self.get_times()
+            time_diff = times[-1] - times[0]
+            if time_diff < time_interval:
+                self.get_logger().debug(
+                    f"Skipping this processor callback because there's not enough time between the first frame and the last: {time_diff}<{time_interval}"
+                )
+                return None, None
+
+            # Keep only the times within the last time_interval
+            times = times[times >= (times[-1] - time_interval)]
+
             # get the time deltas
-            delta_times = self.get_delta_times()
+            delta_times = np.diff(times).astype(np.float64)
 
             # check if the data should be resampled
             if not np.allclose(
                 delta_times,
-                self.input_interval_ns_array,
+                self.input_interval_ns_array[-delta_times.shape[0] :],
                 rtol=self.resample_tolerance / 100,
             ):
                 start_time = time.time()
@@ -456,8 +475,12 @@ class PoseProcessor(Node):
                 original_times, new_times = self.create_time_arrays(delta_times)
 
                 # resample the rots and trans
-                rots = self.resample_array(self.rots, original_times, new_times)
-                trans = self.resample_array(self.trans, original_times, new_times)
+                rots = self.resample_array(
+                    self.rots[-original_times.shape[0] :], original_times, new_times
+                )
+                trans = self.resample_array(
+                    self.trans[-original_times.shape[0] :], original_times, new_times
+                )
 
                 end_time = time.time()
                 resampling_time = (end_time - start_time) * 1000
@@ -469,49 +492,44 @@ class PoseProcessor(Node):
                 # NOTE: uncomment to save the resampled and original data
                 # np.savez(
                 #     os.path.join(self.save_prediction_path, "resampling.npz"),
-                #     rots=self.rots,
+                #     rots=self.rots[-original_times.shape[0] :],
                 #     resampled_rots=rots,
                 #     original_times=original_times,
                 #     resampled_times=new_times,
                 # )
         return rots, trans
 
-    def get_delta_times(self) -> np.ndarray[int]:
+    def get_times(self) -> np.ndarray[np.timedelta64]:
         """
-        Get the time deltas between the messages from the self.msg_times buffer.
+        Get the times as np.timedelta64 from the self.msg_times buffer.
 
         ---
         ### Returns:
-        - `delta_times` (np.ndarray[int]): Time deltas between the messages. The lenght is self.input_frames - 1.
+        - `times` (np.ndarray): Array of times of type np.timedelta64.
         """
 
-        # Transform the msg_times to rclpy.time.Time
-        msg_times = [
-            rclpy.time.Time(
-                seconds=self.msg_times[i]["seconds"],
-                nanoseconds=self.msg_times[i]["nanoseconds"],
-            )
-            for i in range(self.msg_times.shape[0])
-        ]
-
-        # Calculate the time deltas
-        delta_times: np.ndarray[rclpy.time.Duration] = np.diff(msg_times)
-
-        # Get the nanoseconds from the time deltas
-        delta_times = np.array([delta.nanoseconds for delta in delta_times])
-
-        return delta_times
+        # Get the times from the msg_times buffer
+        times = np.array(
+            [
+                np.timedelta64(self.msg_times[i]["seconds"], "s")
+                + np.timedelta64(self.msg_times[i]["nanoseconds"], "ns")
+                for i in range(self.msg_times.shape[0])
+            ]
+        )
+        # Filter out zero times
+        times = times[times != np.timedelta64(0, "ns")]
+        return times
 
     def create_time_arrays(
         self,
-        delta_times: np.ndarray[int],
+        delta_times: np.ndarray,
     ) -> tuple[np.ndarray, np.ndarray]:
         """
         Create the time arrays for the resampling.
 
         ---
         ### Args:
-        - `delta_times` (np.ndarray[int]): Time deltas between the messages.
+        - `delta_times` (np.ndarray): Time deltas between the messages.
 
         ---
         ### Returns:
@@ -519,14 +537,19 @@ class PoseProcessor(Node):
         - `new_times` (np.ndarray): Time array of the desired times.
         """
 
-        # Add the first value (0) to the delta_times
-        delta_times = np.insert(delta_times, 0, 0)
-
         # Create the actual time array
         original_times = np.cumsum(delta_times)
 
-        # Create the desired time array
-        new_times: np.ndarray = np.arange(0, self.input_interval_ns * self.input_frames, self.input_interval_ns)
+        # Create the desired time array:
+        # - it has self.input_frames elements
+        # - each element is self.input_interval_ns bigger then the previous
+        # - the last element is the same as the last element of the original_times
+        last_time = original_times[-1]
+        new_times = np.arange(
+            last_time - self.input_interval_ns * (self.input_frames - 1),
+            last_time + self.input_interval_ns,
+            self.input_interval_ns,
+        )
 
         return original_times, new_times
 
@@ -568,8 +591,8 @@ class PoseProcessor(Node):
         # Get the new array values
         resampled_array: np.ndarray = interp_func(new_times)
 
-        # Reshape back to the original shape
-        resampled_array = resampled_array.reshape(original_shape)
+        # Reshape back to the original shape except for first dimension
+        resampled_array = resampled_array.reshape(-1, *original_shape[1:])
 
         return resampled_array
 

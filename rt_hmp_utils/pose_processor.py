@@ -75,6 +75,13 @@ class PoseProcessor(Node):
                     ),
                 ),
                 (
+                    "max_input_framerate",
+                    150,
+                    PD(
+                        description="the real input framerate must not be higher than this value. Don't exagerate as this introduces some overhead",
+                        type=Parameter.Type.INTEGER.value,
+                    ),
+                )(
                     "resample_tolerance",
                     0.0,
                     PD(
@@ -207,7 +214,10 @@ class PoseProcessor(Node):
 
         # set resampling-related parameters
         self.model_input_framerate = self.get_parameter("model_input_framerate").value
-        max_hz_multiplier = 1  # the real input framerate must not be more than max_hz_multiplier times the expected input framerate
+        self.max_input_framerate = self.get_parameter("max_input_framerate").value
+        max_hz_multiplier = np.ceil(
+            self.max_input_framerate / self.model_input_framerate
+        )
         self.input_interval_ns = 1e9 / self.model_input_framerate
         self.input_interval_ns_array = np.full(
             self.input_frames * max_hz_multiplier, self.input_interval_ns
@@ -244,10 +254,12 @@ class PoseProcessor(Node):
 
         # buffers initialization
         self.num_joints = self.body_costants.NUM_KEYPOINTS
-        self.rots = np.zeros((self.input_frames, self.num_joints, 3))
-        self.trans = np.zeros((self.input_frames, 1, 3))
+        self.rots = np.zeros(
+            (self.input_frames * max_hz_multiplier, self.num_joints, 3)
+        )
+        self.trans = np.zeros((self.input_frames * max_hz_multiplier, 1, 3))
         self.msg_times = np.zeros(
-            self.input_frames,
+            self.input_frames * max_hz_multiplier,
             dtype=np.dtype([("seconds", "int64"), ("nanoseconds", "int32")]),
         )
 

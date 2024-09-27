@@ -15,6 +15,7 @@ def generate_launch_description():
                     {"output_topic": "skeleton_group"},
                     {"processor_framerate": 3},
                     {"model_input_framerate": 25},
+                    {"max_input_framerate": 150},
                     {"resample_tolerance": 5.0},
                     {"hmp_model": "DMGNN"},
                     {

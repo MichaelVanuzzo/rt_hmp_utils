@@ -350,7 +350,7 @@ class XSensToSmpl(Node):
 
         # check for NaN values
         if any(np.isnan(link_quat)):
-            self.get_logger().warn(
+            self.get_logger().debug(
                 f"Link quaternion contains NaN values: {link_quat}, returning zeros as orientation"
             )
             return np.zeros(3)

@@ -462,7 +462,9 @@ class PoseProcessor(Node):
                 end_time = time.time()
                 resampling_time = (end_time - start_time) * 1000
 
-                self.get_logger().warning(f"Resampling the data to match the input framerate (resampling time: {resampling_time:.2f}ms)")
+                self.get_logger().debug(
+                    f"Resampling the data to match the input framerate (resampling time: {resampling_time:.2f}ms)"
+                )
 
                 # NOTE: uncomment to save the resampled and original data
                 # np.savez(

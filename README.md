@@ -144,7 +144,7 @@ To add a new HMP model, follow these steps:
 | `input_topic`          | Input topic for HumanPose messages                               | STRING        | `pose`          |
 | `output_topic`         | Output topic for SkeletonGroup messages                          | STRING        | `skeleton_group`|
 | `processor_framerate`  | Framerate at which the processor runs                            | INTEGER       | 10              |
-| `input_framerate`      | Framerate at which the data is expected to be received           | INTEGER       | 25              |
+| `model_input_framerate`| Framerate at which the model expects the input data              | INTEGER       | 25              |
 | `resample_tolerance`   | % tolerance for resampling the data to match the input_framerate | DOUBLE        | 0.0             |
 | `hmp_model`            | HMP model to use                                                 | STRING        | `PVRED`         |
 | `config_file`          | Path to the config file of the HMP model                         | STRING        | `""`            |

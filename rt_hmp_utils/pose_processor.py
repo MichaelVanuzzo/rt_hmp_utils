@@ -67,10 +67,10 @@ class PoseProcessor(Node):
                     ),
                 ),
                 (
-                    "input_framerate",
+                    "model_input_framerate",
                     25,
                     PD(
-                        description="framerate at which the data is expected to be received",
+                        description="framerate at which the model expects the input data",
                         type=Parameter.Type.INTEGER.value,
                     ),
                 ),
@@ -78,7 +78,7 @@ class PoseProcessor(Node):
                     "resample_tolerance",
                     0.0,
                     PD(
-                        description="percentual tolerance for resampling the data to match the input_framerate: if input data is within the tolerance it won't be resampled. 0.0 to disable resampling.",
+                        description="percentual tolerance for resampling the data to match the model_input_framerate: if input data is within the tolerance it won't be resampled. 0.0 to disable resampling.",
                         type=Parameter.Type.DOUBLE.value,
                     ),
                 ),
@@ -206,9 +206,12 @@ class PoseProcessor(Node):
         self.body_costants = SmplConstants if self.body_model_type == "smpl" else H36MConstants
 
         # set resampling-related parameters
-        self.input_framerate = self.get_parameter("input_framerate").value
-        self.input_interval_ns = 1e9 / self.input_framerate
-        self.input_interval_ns_array = np.full(self.input_frames - 1, self.input_interval_ns)
+        self.model_input_framerate = self.get_parameter("model_input_framerate").value
+        max_hz_multiplier = 1  # the real input framerate must not be more than max_hz_multiplier times the expected input framerate
+        self.input_interval_ns = 1e9 / self.model_input_framerate
+        self.input_interval_ns_array = np.full(
+            self.input_frames * max_hz_multiplier, self.input_interval_ns
+        )
         self.resample_tolerance = self.get_parameter("resample_tolerance").value
 
         # output visualization parameters

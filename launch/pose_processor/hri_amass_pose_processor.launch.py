@@ -23,7 +23,7 @@ def generate_launch_description():
                     },
                     {"output_scale_factor": 1.0},
                     {"skeleton_offset": [0.3, 0.0, 0.0]},
-                    {"fixed_offset": [0.0, 1.0, 0.0]},
+                    {"fixed_offset": [0.0, 0.0, 1.0]},
                     {"ignore_output_trans": True},
                     {"apply_root_rotation": True},
                     {"axis_order": "xyz"},

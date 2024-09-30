@@ -81,7 +81,8 @@ class PoseProcessor(Node):
                         description="the real input framerate must not be higher than this value. Don't exagerate as this introduces some overhead",
                         type=Parameter.Type.INTEGER.value,
                     ),
-                )(
+                ),
+                (
                     "resample_tolerance",
                     0.0,
                     PD(
@@ -215,8 +216,8 @@ class PoseProcessor(Node):
         # set resampling-related parameters
         self.model_input_framerate = self.get_parameter("model_input_framerate").value
         self.max_input_framerate = self.get_parameter("max_input_framerate").value
-        max_hz_multiplier = np.ceil(
-            self.max_input_framerate / self.model_input_framerate
+        max_hz_multiplier = int(
+            np.ceil(self.max_input_framerate / self.model_input_framerate)
         )
         self.input_interval_ns = 1e9 / self.model_input_framerate
         self.input_interval_ns_array = np.full(

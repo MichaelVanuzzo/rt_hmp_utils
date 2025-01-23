@@ -1,122 +1,119 @@
 # rt_hmp_utils
 
-This is a ROS2 package to run in real-time the `Human Motion Prediction (HMP)` models.
-There are three nodes in this package:
+This is a ROS2 package designed to run the `Human Motion Prediction (HMP)` models in real-time. The package includes three main nodes:
 
-- `pose_publisher`: this node publishes the poses read from a dataset like `h36m` or `amass` as a `HumanPose` message.
-- `pose_processor`: this node subscribes to the `HumanPose` messages and processes the poses to predict the future ones. The prediction is published as a `SkeletonGroup` message, ready to be visualized in rviz2. It is also published as a `HumanPoseSeq` message to be visualized in Unity. 
-- `xsens_to_smpl`: this node is used to convert a `StampedSkeleton` message to a `HumanPose` message with the smpl body type.
+- **`pose_publisher`**: Publishes poses read from a dataset (`h36m` or `amass`) as a `HumanPose` message.
+- **`pose_processor`**: Subscribes to `HumanPose` messages, processes the poses, and predicts future ones. The predictions are published as a `SkeletonGroup` message and as a `HumanPoseSeq` message for visualization in Unity.
+- **`xsens_to_smpl`**: Converts Xsens output to a `HumanPose` message with the SMPL body type.
 
-### Implemented HMP models
+---
+
+## Implemented HMP Models
+
+The following HMP models are implemented in this package:
 
 - [DMGNN](https://github.com/Human-Pose-Forecasting/DMGNN/tree/master_rt)
 - [HRI](https://github.com/Human-Pose-Forecasting/HisRepItself/tree/master_rt)
 - [PVRED](https://github.com/Human-Pose-Forecasting/PVRED/tree/master_rt)
 - Zero-Velocity
 
-### Contents
-
-- [Dependencies](#dependencies)
-- [Getting started](#getting-started)
-- [Running](#running)
-- [Visualizing the predictions](#visualizing-the-predictions)
-- [Adding a new HMP model](#adding-a-new-hmp-model)
-- [Nodes Parameters](#nodes-parameters)
+---
 
 ## Dependencies
 
-Follow these [instructions](https://github.com/Human-Pose-Forecasting/hmp_utils) to install `hmp_utils`.
+### 1. Install `hmp_utils`
 
-## Getting started
+Follow the [installation instructions](https://github.com/Human-Pose-Forecasting/hmp_utils).
 
-Don't clone this repository, just follow these steps:
+### 2. Required Repositories
 
-### 1. Download the `install.sh` script
+The following repositories are required for this package:
 
-Right-click on `install.sh` and select `Save link as...` to download the script. Or, you can click [here](https://github.com/Human-Pose-Forecasting/rt_hmp_utils/blob/master/install.sh) and in the new page you can download the `install.sh` script.
+- [rt_hmp_interfaces](https://github.com/Human-Pose-Forecasting/rt_hmp_interfaces.git)
+- [skeleton_msgs](https://github.com/HiROS-unipd/skeleton_msgs.git)
+- [skeleton_publisher](https://github.com/mguidolin/skeleton_publisher.git)
+- [skeleton_visualizer](https://github.com/mguidolin/skeleton_visualizer.git)
+- [xsens_mvn_driver](https://github.com/WEM-Platform/xsens_mvn_driver.git)
+- [mvn_converter](https://github.com/mguidolin/mvn_converter.git)
 
-### 2. Make the script executable
+Alternatively, you can directly download the following repositories, which include all dependencies:
 
-```bash
-chmod +x install.sh
-```
+- [pose-estimation](https://github.com/Human-Motion-Prediction/pose-estimation.git)
+- [pose-estimation-launch](https://github.com/Human-Motion-Prediction/pose-estimation-launch.git)
 
-### 3. Run the script
+Refer to the [README](https://github.com/Human-Motion-Prediction/pose-estimation/blob/main/README.md) of the `pose-estimation` repository for detailed dependency instructions.
 
-The setup script accepts as optional argument the path to the workspace. If no argument is provided, the workspace will be created at `~/rt_ws` directory.
+### 3. Install the Xsens SDK
 
-```bash
-./install.sh
-```
+To use the Xsens related noded, install the Xsens SDK:
 
-```bash
-./install.sh ~/replace/this/with/your/workspace/or/you/will/have/a/very/long/path
-```
+- Visit the [Xsens support page](https://www.movella.com/support/software-documentation) and download the MTw Awinda Software Suite for your operating system.
+- Fill out the required form (you can use random information) and submit it to access the download section.
+- Download the file and extract it.
+- Make the installation script executable:
 
-When building the workspace it's normal to get a `stderr` message for the `rt_hmp_utils` package complaining about `easy_install` command. You can ignore this message.
-
-### 4. Install the Xsens SDK
-To use the Xsens parts you need to install the Xsens SDK, click [here](https://www.movella.com/support/software-documentation) and download the MTw Awinda Software Suite for your OS.
-
-- Instructions for Ubuntu:
-    - When you choose the OS, you'll be asked to fill a form. You can put random info and then click submit to get to the download section, no need to provide your real info.
-    - Download the file.
-    - Extract the downloaded file.
-    - Make the `mtsdk_...` script executable (your version may be different):
     ```bash
-    chmod +x mtsdk_linux-x64_2022.2.sh
+    chmod +x mtsdk_linux-******.sh
     ```
-    - Run the script as sudo:
+
+- Run the script as sudo:
+
     ```bash
-    sudo ./mtsdk_linux-x64_2022.2.sh
+    sudo ./mtsdk_linux-******.sh
     ```
-    - Follow the installation instructions.
 
-If the workspace building in the `install.sh` failed because of the Xsens SDK, you can try to build the workspace again.
+- Follow the installation instructions.
 
-## Running
+---
+
+## Running the Package
 
 Set the appropriate parameters in the launch files (config files, model name, framerate, etc.) and follow these steps:
 
-(changing `<master>` with the corresponding launch file name)
+### 1. Source the Workspace
 
-### 1. Open a terminal and source the workspace
+Open a terminal and source the workspace:
 
 ```bash
 source ~/rt_ws/install/setup.bash
 ```
 
-### 2. Run the following command
+### 2. Launch the Package
+
+Run the following command:
 
 ```bash
-ros2 launch rt_hmp_utils <master>.launch.py
+ros2 launch rt_hmp_utils <launch_file>.launch.py
 ```
 
-### Example 1
-Use this to run the `dmgnn` model with the `amass` dataset:
+### Examples
 
-```bash
-ros2 launch rt_hmp_utils master_amass_dmgnn.launch.py
-```
+- **Run the `dmgnn` model with the `amass` dataset**:
 
-### Example 2
-Use this to run the `pvred` model with the `h36m` dataset:
+  ```bash
+  ros2 launch rt_hmp_utils master_amass_dmgnn.launch.py
+  ```
 
-```bash
-ros2 launch rt_hmp_utils master_h36m_pvred.launch.py
-```
+- **Run the `pvred` model with the `h36m` dataset**:
 
-### Example 3
-Use this to run the `zero-velocity` model with the `xsens` systems:
+  ```bash
+  ros2 launch rt_hmp_utils master_h36m_pvred.launch.py
+  ```
 
-```bash
-ros2 launch rt_hmp_utils master_xsens_zero.launch.py
-```
+- **Run the `zero-velocity` model with the `xsens` system**:
 
-### Parameter examples
-Set the pose_processor launch file parameters as these examples to achieve the desired behavior:
+  ```bash
+  ros2 launch rt_hmp_utils master_xsens_zero.launch.py
+  ```
 
-- Show all the predictions side by side without them moving around and without the root rotation:
+---
+
+## Parameter Examples
+
+### Example 1: Show All Predictions
+
+Display all predictions side by side without movement or root rotation:
+
 ```py
 {"skeleton_offset": [0.3, 0.0, 0.0]},
 {"fixed_offset": [0.0, 0.0, 1.0]},
@@ -125,7 +122,11 @@ Set the pose_processor launch file parameters as these examples to achieve the d
 {"axis_order": "xyz"},
 {"indices_to_publish": [-999]},
 ```
-- Show only the tenth prediction moving around and rotating the root:
+
+### Example 2: Show the Tenth Prediction
+
+Display only the tenth prediction, allowing movement and root rotation:
+
 ```py
 {"skeleton_offset": [0.0, 0.0, 0.0]},
 {"fixed_offset": [0.0, 0.0, 0.0]},
@@ -135,48 +136,51 @@ Set the pose_processor launch file parameters as these examples to achieve the d
 {"indices_to_publish": [10]},
 ```
 
-## Visualizing the predictions
+---
 
-Remember to set the appropriate parameters in the `skeleton_group_visualizer` launch file.
+## Visualizing Predictions
 
-### 1. Open a new terminal and run RViz
+To visualize predictions, configure the `skeleton_group_visualizer` launch file appropriately.
 
-```bash
-rviz2
-```
+### Steps
 
-### 2. In RViz, adjust the parameters
+1. Open a new terminal and run RViz:
 
-- Set the `Fixed Frame` to `world`.
-- Add the `MarkerArray` display and set the `Topic` to the `output_topic` chosen on the `skeleton_group_visualizer` launch file.
+   ```bash
+   rviz2
+   ```
 
-## Adding a new HMP model
+2. In RViz:
+   - Set the `Fixed Frame`.
+   - Add the `MarkerArray` display and set the `Topic` to the `output_topic` specified in the `skeleton_group_visualizer` launch file.
 
-To add a new HMP model, follow these steps:
+---
 
-1. Add the submodule in the folder `rt_hmp_utils/hmp_models`.
+## Adding a New HMP Model
 
-2. In the submodule you need to create the processor class which must inherit from the `BaseProcessor (rt_hmp_utils/model_processors/base_processor.py)`.
+To integrate a new HMP model, follow these steps:
 
-3. Import the new processor in the `rt_hmp_utils/hmp_models_enum.py` file and add the enum value.
-
+1. Add the submodule to the `rt_hmp_utils/hmp_models` folder.
+2. Create a processor class in the submodule that inherits from `BaseProcessor` (located in `rt_hmp_utils/model_processors/base_processor.py`).
+3. Import the new processor in `rt_hmp_utils/hmp_models_enum.py` and add the corresponding enum value.
 4. Create a new launch file in the `launch` folder.
+5. Update the [Implemented HMP Models](#implemented-hmp-models) section of this README with the new model.
 
-5. Update this README section [Implemented HMP models](#implemented-hmp-models) with the new model.
+---
 
-## Nodes Parameters
+## Node Parameters
 
-### pose_publisher
+### `pose_publisher`
 
 | Parameter      | Description                            | Type    | Default       |
 | -------------- | -------------------------------------- | ------- | ------------- |
 | `output_topic` | Output topic for HumanPose messages    | STRING  | `pose`        |
-| `framerate`    | Fps for pose publishing                | INTEGER | 25            |
+| `framerate`    | FPS for pose publishing                | INTEGER | 25            |
 | `resample`     | Resample mocap data to match framerate | BOOL    | False         |
 | `dataset`      | Dataset to read the poses from         | STRING  | `h36m`        |
 | `dataset_path` | Absolute path of the dataset folder    | STRING  | `~/datasets/` |
 
-### pose_processor
+### `pose_processor`
 
 | Parameter              | Description                                                      | Type          | Default         |
 | ---------------------- | ---------------------------------------------------------------- | ------------- | --------------- |
@@ -199,11 +203,12 @@ To add a new HMP model, follow these steps:
 | `save_prediction_path` | Directory where the prediction will be saved                     | STRING        | `""`            |
 | `stats_path`           | Directory where the statistics will be saved                     | STRING        | `""`            |
 
-*Only positive indices are considered. [-999] is used to publish all the predictions because empty lists are not allowed as ROS2 parameters.
+*Only positive indices are considered. Use `[-999]` to publish all predictions (empty lists are not allowed as ROS2 parameters).
 
-### xsens_to_smpl
+### `xsens_to_smpl`
+
 | Parameter                  | Description                                | Type      | Default  |
 | -------------------------- | ------------------------------------------ | --------- | -------- |
-| `input_joint_angles_topic` | `joint angles topic of XSens MVN suit`     | STRING    | `""`     |
-| `input_skeleton_topic`     | `StampedSkeleton topic`                    | STRING    | `""`     |
-| `output_topic`             | `output topic for HumanPose messages`      | STRING    | `"pose"` |
+| `input_joint_angles_topic` | Joint angles topic of XSens MVN suit       | STRING    | `""`     |
+| `input_skeleton_topic`     | StampedSkeleton topic with translation     | STRING    | `""`     |
+| `output_topic`             | Output topic for HumanPose messages        | STRING    | `"pose"` |

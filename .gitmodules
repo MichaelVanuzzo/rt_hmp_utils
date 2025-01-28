@@ -7,6 +7,3 @@
 [submodule "rt_hmp_utils/hmp_models/DMGNN"]
 	path = rt_hmp_utils/hmp_models/DMGNN
 	url = git@github.com:Human-Pose-Forecasting/DMGNN.git
-[submodule "rt_hmp_utils/xsens_converter"]
-	path = rt_hmp_utils/xsens_converter
-	url = git@github.com:Human-Pose-Forecasting/xsens_converter.git

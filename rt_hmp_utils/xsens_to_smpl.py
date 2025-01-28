@@ -145,7 +145,7 @@ class XSensToSmpl(Node):
         """
 
         # get translation from the first marker
-        translation = XSensToSmpl.point2np(msg.markers[0].center.pose.position)
+        translation = self.point2np(msg.markers[0].center.pose.position)
         # subtract the smpl pelvis offset to make the pelvis coincide with the StampedSkeleton's
         translation -= np.array(SmplConstants.OFFSETS[0])
 
@@ -165,11 +165,11 @@ class XSensToSmpl(Node):
 
             # add left and right hand markers to the smpl markers based on the wrist markers orientation and position in the mvn skeleton
             if mvn_marker.name == "jLeftWrist":
-                left_hand_position = XSensToSmpl.calculate_new_position(pose=mvn_marker.center.pose, movement_direction=Vector3(x=0, y=1, z=0), distance=0.1)
+                left_hand_position = self.calculate_new_position(pose=mvn_marker.center.pose, movement_direction=Vector3(x=0, y=1, z=0), distance=0.1)
                 mvn2smpl_markers[SmplConstants.JOINT_NAMES.index("left_hand")] = [left_hand_position.x, left_hand_position.y, left_hand_position.z]
 
             if mvn_marker.name == "jRightWrist":
-                right_hand_position = XSensToSmpl.calculate_new_position(pose=mvn_marker.center.pose, movement_direction=Vector3(x=0, y=-1, z=0), distance=0.1)
+                right_hand_position = self.calculate_new_position(pose=mvn_marker.center.pose, movement_direction=Vector3(x=0, y=-1, z=0), distance=0.1)
                 mvn2smpl_markers[SmplConstants.JOINT_NAMES.index("right_hand")] = [right_hand_position.x, right_hand_position.y, right_hand_position.z]
 
         smpl_joints = self.ik.compute_ik(mvn2smpl_markers, range(SmplConstants.NUM_KEYPOINTS), ignore_root_joint=False)
@@ -193,7 +193,7 @@ class XSensToSmpl(Node):
             smpl_skeleton_msg = self.add_skeleton_markers(smpl_skeleton_msg, smpl_markers, smpl_joints, SmplConstants.JOINT_NAMES, is_smpl=True)
             smpl_skeleton_msg = self.add_skeleton_links(smpl_skeleton_msg, SmplConstants.PARENTS)
 
-            smpl_skeleton_msg.bounding_box.center.pose.position = XSensToSmpl.compute_points_centroid(
+            smpl_skeleton_msg.bounding_box.center.pose.position = self.compute_points_centroid(
                 [marker.center.pose.position for marker in smpl_skeleton_msg.markers]
             )
 
@@ -205,13 +205,13 @@ class XSensToSmpl(Node):
                 for marker in smpl_skeleton_msg.markers:
                     if marker.center.pose is not None:
                         tf_name = f"s{self.skeleton_id}_m{marker.id}"
-                        self.tf_broadcaster.sendTransform(XSensToSmpl.pose2tf(header=msg.header, frame_id_name=tf_name, pose=marker.center.pose))
+                        self.tf_broadcaster.sendTransform(self.pose2tf(header=msg.header, frame_id_name=tf_name, pose=marker.center.pose))
 
                 # Publish link transforms
                 for link in smpl_skeleton_msg.links:
                     if link.center.pose is not None:
                         tf_name = f"s{self.skeleton_id}_l{link.id}"
-                        self.tf_broadcaster.sendTransform(XSensToSmpl.pose2tf(header=msg.header, frame_id_name=tf_name, pose=link.center.pose))
+                        self.tf_broadcaster.sendTransform(self.pose2tf(header=msg.header, frame_id_name=tf_name, pose=link.center.pose))
 
     @staticmethod
     def add_skeleton_markers(

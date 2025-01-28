@@ -1,28 +1,24 @@
 # This Python file uses the following encoding: utf-8
 
-import os
-import numpy as np
-from typing import Union
 import rclpy
-from rclpy.time import Time
 from rclpy.node import Node
 from rcl_interfaces.msg import ParameterDescriptor as PD
 from rclpy.parameter import Parameter
-from rclpy.qos import QoSProfile, QoSReliabilityPolicy, QoSHistoryPolicy
 
-from tf2_ros import TransformException
-from tf2_ros.buffer import Buffer
-from tf2_ros.transform_listener import TransformListener
-from geometry_msgs.msg import Point, TransformStamped, Vector3, Quaternion
+from tf2_ros import TransformBroadcaster
+from tf_transformations import quaternion_from_euler, quaternion_multiply, quaternion_matrix
+
+from std_msgs.msg import Header
+from geometry_msgs.msg import Vector3, Point, Quaternion, Pose, TransformStamped
 from rt_hmp_interfaces.msg import HumanPose
-from xsens_mvn_driver.msg import JointAngle, JointAngles
-from hiros_skeleton_msgs.msg import StampedSkeleton, Marker, Link
+from hiros_skeleton_msgs.msg import StampedSkeleton, Marker as StampedSkeletonMarker, Link as StampedSkeletonLink
 
-from hmp_utils import RotConverter, SmplConstants, InverseKinematics, TfUtils
-from .xsens_converter.converter.xsens import Xsens
+import yaml
+import math
+import numpy as np
+from typing import Union, List
 
-# enable colorized output for ROS2
-os.environ["RCUTILS_COLORIZED_OUTPUT"] = "1"
+from hmp_utils import SmplConstants, InverseKinematics, ForwardKinematics, RotConverter
 
 
 class XSensToSmpl(Node):
@@ -39,361 +35,372 @@ class XSensToSmpl(Node):
             namespace="",
             parameters=[
                 (
-                    "input_joint_angles_topic",
+                    "input_mvn_skeleton_topic",
                     "",
                     PD(
-                        description="joint angles topic of XSens MVN suit",
+                        description="mvn skeleton topic",
                         type=Parameter.Type.STRING.value,
                     ),
                 ),
                 (
-                    "input_skeleton_topic",
+                    "output_human_pose_topic",
                     "",
-                    PD(
-                        description="skeleton topic (used to get translation)",
-                        type=Parameter.Type.STRING.value,
-                    ),
-                ),
-                (
-                    "output_topic",
-                    "pose",
                     PD(
                         description="output topic for HumanPose messages",
+                        type=Parameter.Type.STRING.value,
+                    ),
+                ),
+                (
+                    "output_smpl_skeleton_topic",
+                    "",
+                    PD(
+                        description="output topic for StampedSkeleton messages in smpl format",
+                        type=Parameter.Type.STRING.value,
+                    ),
+                ),
+                (
+                    "skeleton_id",
+                    -1,
+                    PD(
+                        description="skeleton id",
+                        type=Parameter.Type.INTEGER.value,
+                    ),
+                ),
+                (
+                    "publish_smpl_skeleton_tfs",
+                    False,
+                    PD(
+                        description="publish tf messages for the smpl skeleton",
+                        type=Parameter.Type.BOOL.value,
+                    ),
+                ),
+                (
+                    "mvn2smpl_mapping_file_path",
+                    "",
+                    PD(
+                        description="path to the file with the mapping from mvn to smpl joints",
                         type=Parameter.Type.STRING.value,
                     ),
                 ),
             ],
         )
 
-        # create quality of service profile
-        qos_profile = QoSProfile(
-            history=QoSHistoryPolicy.KEEP_ALL,
-            reliability=QoSReliabilityPolicy.RELIABLE,
-        )
+        # load the mapping from mvn to smpl joints
+        if self.get_parameter("mvn2smpl_mapping_file_path").value:
+            with open(self.get_parameter("mvn2smpl_mapping_file_path").value, "r") as file:
+                self.mvn2smpl_mapping = yaml.safe_load(file)["mvn2smpl_mapping"]
+            self.get_logger().info(f"Loaded mvn2smpl_mapping: {self.mvn2smpl_mapping}")
+        else:
+            rclpy.shutdown()
+            raise RuntimeError("Parameter mvn2smpl_mapping_file_path not set")
 
-        # # create subscription to joint_angles topic
-        # self.joint_angles_sub = self.create_subscription(
-        #     msg_type=JointAngles,
-        #     topic=self.get_parameter("input_joint_angles_topic").value,
-        #     callback=self.joint_angles_callback,
-        #     qos_profile=qos_profile,
-        # )
-
-        # create subscription to skeleton topic
+        # create subscription to mvn skeleton topic
         self.skeleton_sub = self.create_subscription(
             msg_type=StampedSkeleton,
-            topic=self.get_parameter("input_skeleton_topic").value,
+            topic=self.get_parameter("input_mvn_skeleton_topic").value,
             callback=self.skeleton_callback,
-            qos_profile=qos_profile,
+            qos_profile=10,
         )
 
-        # create publisher
-        self.publisher = self.create_publisher(
+        # create publisher for HumanPose messages
+        self.human_pose_publisher = self.create_publisher(
             msg_type=HumanPose,
-            topic=self.get_parameter("output_topic").value,
-            qos_profile=QoSProfile(depth=10),
+            topic=self.get_parameter("output_human_pose_topic").value,
+            qos_profile=10,
         )
 
-        # tf variables
-        self.tf_buffer = Buffer()
-        self.tf_listener = TransformListener(self.tf_buffer, self)
-        self.tf_target_frame = "world"
-        self.tf_source_frame = "xsens"
+        # create publisher for HumanPose messages
+        if self.get_parameter("output_smpl_skeleton_topic").value:
+            self.smpl_skeleton_publisher = self.create_publisher(
+                msg_type=StampedSkeleton,
+                topic=self.get_parameter("output_smpl_skeleton_topic").value,
+                qos_profile=10,
+            )
+            self.skeleton_id = self.get_parameter("skeleton_id").value
+            self.publish_smpl_skeleton = True
+        else:
+            self.publish_smpl_skeleton = False
+
+        # create publisher for tf messages
+        if self.get_parameter("publish_smpl_skeleton_tfs").value:
+            self.tf_broadcaster = TransformBroadcaster(self)
+            self.publish_smpl_skeleton_tfs = True
+        else:
+            self.publish_smpl_skeleton_tfs = False
 
         # initialize inverse kinematics
         self.ik = InverseKinematics(SmplConstants.OFFSETS, SmplConstants.PARENTS)
         self.ik.set_body_model_type(SmplConstants.BODY_MODEL_TYPE)
 
-        # initialize variables
-        self.trans = np.zeros(3)
+        # initialize forward kinematics
+        self.fk = ForwardKinematics(parents=SmplConstants.PARENTS, offsets=SmplConstants.OFFSETS)
+        self.fk.set_body_model_type(SmplConstants.BODY_MODEL_TYPE)
 
         # log initialization complete
         self.get_logger().info(f"Initialization complete.")
 
-    def joint_angles_callback(self, msg: JointAngles):
-        """
-        Callback function to process joint angles message from XSens MVN suit and publish HumanPose message.
-        """
-
-        # read joint angles from message
-        joint_group = Xsens.JointAnglesGroup()
-        for joint in msg.joint_angles:
-            joint: JointAngle
-            joint_angle = Xsens.JointAngle(
-                fe=joint.fe,
-                abd=joint.abd,
-                ier=joint.ier,
-                joint_name=joint.name,
-            )
-            joint_group.add_joint_angle(joint_angle)
-
-        # convert joint group to axis-angle representation
-        joints_aa = joint_group.to_aa()
-
-        # create HumanPose message
-        pose_msg = self.create_human_pose_msg(self.trans.squeeze(), joints_aa)
-
-        # publish HumanPose message
-        self.publisher.publish(pose_msg)
-
     def skeleton_callback(self, msg: StampedSkeleton):
         """
-        Callback function to process skeleton message from xsens and update translation.
-        It also publishes a HumanPose message with the joints computed via inverse kinematics.
+        Callback function to process skeleton message from XSens MVN suit and publish HumanPose message.
         """
 
-        # get position of the pelvis marker in the world reference frame
-        self.trans = self.get_marker_trans(marker=msg.markers[0])
-
+        # get translation from the first marker
+        translation = XSensToSmpl.point2np(msg.markers[0].center.pose.position)
         # subtract the smpl pelvis offset to make the pelvis coincide with the StampedSkeleton's
-        self.trans -= SmplConstants.OFFSETS[0]
+        translation -= np.array(SmplConstants.OFFSETS[0])
 
-        # get joints using inverse kinematic from markers position
-        smpl_joints = self.get_joints_with_ik(msg)
+        # initialize array to store the markers in smpl format
+        mvn2smpl_markers = np.zeros([SmplConstants.NUM_KEYPOINTS, 3])
 
-        # get orientation of the first link and save it in the pelvis joint (not computed from ik)
-        smpl_joints[0] = self.get_link_rot(
-            link=msg.links[0], euler_correction=[90, 0, 180]
-        )
+        # iterate over the markers in the mvn skeleton and map them to the smpl skeleton
+        for mvn_marker in msg.markers:
+            # skip markers that are not in the mapping
+            if mvn_marker.name not in self.mvn2smpl_mapping:
+                continue
 
-        # create HumanPose message
-        pose_msg = self.create_human_pose_msg(self.trans.squeeze(), smpl_joints)
+            smpl_marker_name = self.mvn2smpl_mapping[mvn_marker.name]
+            smpl_marker_idx = SmplConstants.JOINT_NAMES.index(smpl_marker_name)
+            position: Point = mvn_marker.center.pose.position
+            mvn2smpl_markers[smpl_marker_idx] = [position.x, position.y, position.z]
 
-        # publish HumanPose message
-        self.publisher.publish(pose_msg)
+            # add left and right hand markers to the smpl markers based on the wrist markers orientation and position in the mvn skeleton
+            if mvn_marker.name == "jLeftWrist":
+                left_hand_position = XSensToSmpl.calculate_new_position(pose=mvn_marker.center.pose, movement_direction=Vector3(x=0, y=1, z=0), distance=0.1)
+                mvn2smpl_markers[SmplConstants.JOINT_NAMES.index("left_hand")] = [left_hand_position.x, left_hand_position.y, left_hand_position.z]
 
-    def get_joints_with_ik(self, msg: StampedSkeleton):
-        """
-        This function converts the xsens markers to the smpl format and then performs inverse kinematic to compute the joints angles
-        """
+            if mvn_marker.name == "jRightWrist":
+                right_hand_position = XSensToSmpl.calculate_new_position(pose=mvn_marker.center.pose, movement_direction=Vector3(x=0, y=-1, z=0), distance=0.1)
+                mvn2smpl_markers[SmplConstants.JOINT_NAMES.index("right_hand")] = [right_hand_position.x, right_hand_position.y, right_hand_position.z]
 
-        # save xsens markers with smpl order
-        smpl_markers = np.zeros([Xsens.Joints.NUM_KEYPOINTS, 3])
-        # NOTE: skip the first marker because xsens has an extra spine marker compared to smpl
-        for marker_num in range(1, len(msg.markers)):
-            # get the smpl number of the current marker
-            smpl_num = Xsens.Joints.get_smpl_num_from_xsens_num(marker_num - 1)
-            # get marker coordinates
-            marker: Marker = msg.markers[marker_num]
-            pos: Point = marker.center.pose.position
-            # save coordinates in the array
-            smpl_markers[smpl_num] = [pos.x, pos.y, pos.z]
+        smpl_joints = self.ik.compute_ik(mvn2smpl_markers, range(SmplConstants.NUM_KEYPOINTS), ignore_root_joint=False)
 
-        # get the transformation that aligns the first three markers to the smpl offsets
-        H = self.compute_align_transformation(
-            smpl_markers[:3], Xsens.Joints.OFFSETS[:3]
-        )
-
-        # apply the transformation to the markers
-        smpl_markers = TfUtils.apply_transformation(H, smpl_markers)
-
-        # compute IK
-        smpl_joints = self.ik.compute_ik(
-            smpl_markers,
-            range(SmplConstants.NUM_KEYPOINTS),
-        )
-
-        # ignore wrists joints (bad result)
-        smpl_joints[(20, 21), :] = [0, 0, 0]
-
-        return smpl_joints
-
-    # NOTE: AI generated function, might be wrong
-    @staticmethod
-    def compute_align_transformation(
-        initial_points: np.ndarray,
-        target_points: np.ndarray,
-    ) -> np.ndarray:
-        """
-        Compute the best transformation that moves three points [a,b,c] to another three points [x,y,z].
-
-        ---
-        ### Args:
-        - initial_points (np.ndarray): Array of the three initial points [a, b, c]
-        - target_points (np.ndarray): Array of the three target points [x, y, z]
-
-        ---
-        ### Returns:
-        H (np.ndarray): 4x4 homogeneous matrix that represent the transformation
-        """
-
-        # Compute centroids of initial_points and target_points
-        initial_centroid = np.mean(initial_points, axis=0)
-        target_centroid = np.mean(target_points, axis=0)
-
-        # Center the points (remove the translation component)
-        initial_points_centered = initial_points - initial_centroid
-        target_points_centered = target_points - target_centroid
-
-        # Compute the optimal rotation matrix using Singular Value Decomposition (SVD)
-        M = initial_points_centered.T @ target_points_centered
-        U, S, Vt = np.linalg.svd(M)
-        R = Vt.T @ U.T
-
-        # Special reflection case: handle improper rotations (det(R) == -1)
-        if np.linalg.det(R) < 0:
-            Vt[2, :] *= -1
-            R = Vt.T @ U.T
-
-        # Compute the translation
-        t = target_centroid - R @ initial_centroid
-
-        # Build the 4x4 homogeneous transformation matrix
-        H = np.eye(4)
-        H[:3, :3] = R
-        H[:3, 3] = t
-
-        return H
-
-    @staticmethod
-    def tf2H(tf: TransformStamped) -> np.ndarray:
-        """
-        This function transforms a ROS2 TransformStamped object to a 4x4 numpy matrix
-
-        ---
-        ### Args:
-        - tf (TransformStamped): input tf object
-
-        ---
-        ### Returns:
-        - H (np.ndarray): 4x4 homogeneous matrix
-        """
-
-        # get translation and rotation as Vector3 and Quaternion
-        trans_vec: Vector3 = tf.transform.translation
-        rot_quat: Quaternion = tf.transform.rotation
-
-        # convert translation and rotation to lists
-        translation = [trans_vec.x, trans_vec.y, trans_vec.z]
-        rot_quat = [rot_quat.x, rot_quat.y, rot_quat.z, rot_quat.w]
-
-        # convert quaternion to rotation matrix
-        rot_mat = RotConverter.aa2rotmat(RotConverter.quat2aa(rot_quat))
-
-        # create 4x4 H matrix
-        H = np.eye(4)
-        H[:3, :3] = rot_mat
-        H[:3, 3] = translation
-
-        return H
-
-    def create_human_pose_msg(self, trans: np.ndarray, rots: np.ndarray) -> HumanPose:
-        """
-        This functions creates a HumanPose object with the provided trans and rots
-
-        ---
-        ### Args:
-        - trans (np.ndarray): array with the body translation (x, y, z)
-        - rots (np.ndarray): array with the rotation of each joint, with shape (num_joints, 3)
-
-        ---
-        ### Returns:
-        - pose_msg (HumanPose): the HumanPose object
-        """
-
+        # publish the HumanPose message
         pose_msg = HumanPose()
-        pose_msg.header.stamp = (
-            self.get_clock().now().to_msg()
-        )  # NOTE: which time to use?
+        pose_msg.header = msg.header
         pose_msg.body_model_type = "smpl"
-        pose_msg.trans.x, pose_msg.trans.y, pose_msg.trans.z = trans
-        pose_msg.num_joints = rots.shape[0]
-        pose_msg.rots = rots.flatten().tolist()
-        return pose_msg
+        pose_msg.trans.x, pose_msg.trans.y, pose_msg.trans.z = translation.squeeze()
+        pose_msg.num_joints = smpl_joints.shape[0]
+        pose_msg.rots = smpl_joints.flatten().tolist()
+        self.human_pose_publisher.publish(pose_msg)
 
-    def get_marker_trans(self, marker: Marker) -> np.ndarray:
-        """
-        This function returns the position of the passed marker in the world reference frame (if a tf is available)
+        # publish the smpl skeleton
+        if self.publish_smpl_skeleton:
+            smpl_markers = self.fk.compute_fk(smpl_joints, root_translation=translation, apply_root_rotation=True)
+            smpl_skeleton_msg = StampedSkeleton()
+            smpl_skeleton_msg.header = msg.header
+            smpl_skeleton_msg.id = self.skeleton_id
 
-        ---
-        ### Args:
-        - marker (Marker): the marker which holds the position in the xsens reference frame
+            smpl_skeleton_msg = self.add_skeleton_markers(smpl_skeleton_msg, smpl_markers, smpl_joints, SmplConstants.JOINT_NAMES, is_smpl=True)
+            smpl_skeleton_msg = self.add_skeleton_links(smpl_skeleton_msg, SmplConstants.PARENTS)
 
-        ---
-        ### Returns:
-        - np.ndarray: the position in the world frame with shape (1, 3)
-        """
-
-        # get position of the marker in the xsens reference frame
-        xsens_pos: Point = marker.center.pose.position
-        xsens_pos = [xsens_pos.x, xsens_pos.y, xsens_pos.z]
-
-        # get tf from source to target
-        H = self.get_H_matrix()
-
-        # return position of the marker in the world reference frame
-        return TfUtils.apply_transformation(H, xsens_pos)
-
-    def get_link_rot(
-        self,
-        link: Link,
-        euler_correction: Union[list, np.ndarray] = [0, 0, 0],
-    ) -> np.ndarray:
-        """
-        This function returns the orientation of a Link in axis-angle format.
-        The orientation will be altered by the euler_correction parameter if given.
-
-        ---
-        ### Args:
-        - link (Link): the link which holds the orientation
-        - euler_correction (list, np.ndarray): the correction in degrees to apply,
-            the euler sequence is ZXY and the default value is [0, 0, 0] (no correction)
-
-        ---
-        ### Returns:
-        - np.ndarray: the orientation of the link in the axis-angle format
-        """
-
-        # get orientation of the link to get the orientation of the skeleton
-        link_quat: Quaternion = link.center.pose.orientation
-        link_quat = [link_quat.x, link_quat.y, link_quat.z, link_quat.w]
-
-        # check for NaN values
-        if any(np.isnan(link_quat)):
-            self.get_logger().debug(
-                f"Link quaternion contains NaN values: {link_quat}, returning zeros as orientation"
+            smpl_skeleton_msg.bounding_box.center.pose.position = XSensToSmpl.compute_points_centroid(
+                [marker.center.pose.position for marker in smpl_skeleton_msg.markers]
             )
-            return np.zeros(3)
 
-        # add the correction matrix
-        link_rot_mat = RotConverter.aa2rotmat(RotConverter.quat2aa(link_quat))
-        correction_rot_mat = RotConverter.euler2rotmat(
-            euler_correction, eul_degrees=True
+            self.smpl_skeleton_publisher.publish(smpl_skeleton_msg)
+
+            # publish the tf messages
+            if self.publish_smpl_skeleton_tfs:
+                # Publish marker transforms
+                for marker in smpl_skeleton_msg.markers:
+                    if marker.center.pose is not None:
+                        tf_name = f"s{self.skeleton_id}_m{marker.id}"
+                        self.tf_broadcaster.sendTransform(XSensToSmpl.pose2tf(header=msg.header, frame_id_name=tf_name, pose=marker.center.pose))
+
+                # Publish link transforms
+                for link in smpl_skeleton_msg.links:
+                    if link.center.pose is not None:
+                        tf_name = f"s{self.skeleton_id}_l{link.id}"
+                        self.tf_broadcaster.sendTransform(XSensToSmpl.pose2tf(header=msg.header, frame_id_name=tf_name, pose=link.center.pose))
+
+    @staticmethod
+    def add_skeleton_markers(
+        skeleton: StampedSkeleton,
+        markres: Union[list, np.ndarray],
+        angles: Union[list, np.ndarray],
+        marker_names: list = None,
+        is_smpl: bool = True,
+    ) -> StampedSkeleton:
+        """
+        Add markers to the skeleton based on the provided marker positions and orientations.
+
+        Args:
+        - skeleton (StampedSkeleton): the skeleton object
+        - markres (Union[list, np.ndarray]): list or array with the marker positions
+        - angles (Union[list, np.ndarray]): list or array with the marker orientations in axis-angle format
+        - marker_names (list): list with the names of the markers
+        - is_smpl (bool): whether the markers are in SMPL format
+
+        Returns:
+        - skeleton (StampedSkeleton): the skeleton object with the markers added
+        """
+
+        marker_names = marker_names or []
+
+        # Create a StampedSkeletonMarker object for each marker and add it to the skeleton
+        for marker_idx in range(len(markres)):
+            stamped_skeleton_marker = StampedSkeletonMarker()
+            stamped_skeleton_marker.id = marker_idx
+            stamped_skeleton_marker.name = marker_names[marker_idx] if marker_idx < len(marker_names) else f"joint_{marker_idx}"
+            stamped_skeleton_marker.center.pose.position = Point(x=markres[marker_idx][0], y=markres[marker_idx][1], z=markres[marker_idx][2])
+            orientation = RotConverter.aa2quat(angles[marker_idx])
+            if is_smpl and marker_idx == 0:
+                # Correct the orientation of the pelvis marker (SMPL uses a different orientation convention)
+                orientation_offset = quaternion_from_euler(0, -math.pi / 2, -math.pi / 2)
+                corrected_orientation = quaternion_multiply(orientation, orientation_offset)
+                stamped_skeleton_marker.center.pose.orientation = Quaternion(
+                    x=corrected_orientation[0], y=corrected_orientation[1], z=corrected_orientation[2], w=corrected_orientation[3]
+                )
+            else:
+                stamped_skeleton_marker.center.pose.orientation = Quaternion(x=orientation[0], y=orientation[1], z=orientation[2], w=orientation[3])
+
+            skeleton.markers.append(stamped_skeleton_marker)
+
+        skeleton.max_markers = len(skeleton.markers)
+        return skeleton
+
+    @staticmethod
+    def add_skeleton_links(skeleton: StampedSkeleton, marker_parents: list) -> StampedSkeleton:
+        """
+        Add links to the skeleton based on the parent marker of each marker.
+
+        Args:
+        - skeleton (StampedSkeleton): the skeleton object
+        - marker_parents (list): list with the parent marker index of each marker
+
+        Returns:
+        - skeleton (StampedSkeleton): the skeleton object with the links added
+        """
+
+        # Create a StampedSkeletonLink object for each link and add it to the skeleton
+        for child_idx, parent_idx in enumerate(marker_parents):
+            if parent_idx == -1:
+                continue
+            parent_marker: StampedSkeletonMarker = next((marker for marker in skeleton.markers if marker.id == parent_idx), None)
+            if parent_marker is None:
+                continue
+            child_marker: StampedSkeletonMarker = next((marker for marker in skeleton.markers if marker.id == child_idx), None)
+            if child_marker is None:
+                continue
+
+            link = StampedSkeletonLink()
+            link.id = parent_idx * 1000 + child_idx
+            link.name = f"{parent_marker.name}_{child_marker.name}"
+            link.parent_marker = parent_idx
+            link.child_marker = child_idx
+            link.center.pose.position = XSensToSmpl.lerp_points(parent_marker.center.pose.position, child_marker.center.pose.position, 0.5)
+            link.center.pose.orientation = parent_marker.center.pose.orientation
+
+            skeleton.links.append(link)
+
+        skeleton.max_links = len(skeleton.links)
+        return skeleton
+
+    @staticmethod
+    def point2np(p: Point) -> np.ndarray:
+        """Convert ROS 2 Point to numpy array."""
+        return np.array([p.x, p.y, p.z])
+
+    @staticmethod
+    def np2point(arr: np.ndarray) -> Point:
+        """Convert numpy array to ROS 2 Point."""
+        return Point(x=float(arr[0]), y=float(arr[1]), z=float(arr[2]))
+
+    @staticmethod
+    def lerp_points(p1: Point, p2: Point, t: float) -> Point:
+        """
+        Linearly interpolate between two ROS 2 Points using numpy.
+
+        Args:
+            p1: Starting point
+            p2: End point
+            t: Interpolation parameter (0.0 to 1.0)
+
+        Returns:
+            Interpolated Point
+        """
+        np_p1 = XSensToSmpl.point2np(p1)
+        np_p2 = XSensToSmpl.point2np(p2)
+
+        return XSensToSmpl.np2point(np_p1 + t * (np_p2 - np_p1))
+
+    @staticmethod
+    def compute_points_centroid(points: List[Point]) -> Point:
+        """
+        Compute centroid of a list of Points.
+
+        Args:
+            points: List of Points
+        Returns:
+            Point: The centroid
+        """
+        # Convert points to numpy array
+        points_array = np.stack([XSensToSmpl.point2np(p) for p in points])
+
+        # Compute mean
+        centroid = np.mean(points_array, axis=0)
+
+        return XSensToSmpl.np2point(centroid)
+
+    @staticmethod
+    def pose2tf(header: Header, frame_id_name: str, pose: Pose) -> TransformStamped:
+        """
+        Convert a Pose message to a TransformStamped message.
+
+        Args:
+            header: The header of the message
+            frame_id_name: The name of the frame
+            pose: The pose message
+
+        Returns:
+            TransformStamped: The transform message
+        """
+        transform_msg = TransformStamped()
+
+        # Set header
+        transform_msg.header = header
+
+        # Set frame ID
+        transform_msg.child_frame_id = frame_id_name
+
+        # Set transform
+        transform_msg.transform.translation.x = pose.position.x
+        transform_msg.transform.translation.y = pose.position.y
+        transform_msg.transform.translation.z = pose.position.z
+
+        transform_msg.transform.rotation.x = pose.orientation.x
+        transform_msg.transform.rotation.y = pose.orientation.y
+        transform_msg.transform.rotation.z = pose.orientation.z
+        transform_msg.transform.rotation.w = pose.orientation.w
+
+        return transform_msg
+
+    @staticmethod
+    def calculate_new_position(pose: Pose, movement_direction: Vector3, distance=1.0) -> Point:
+        """
+        Calculate the new position of a point after moving it in a direction.
+
+        Args:
+            pose: The initial pose
+            movement_direction: The direction of movement
+            distance: The distance to move
+
+        Returns:
+            Point: The new position
+        """
+
+        # Convert quaternion to rotation matrix
+        rotation_matrix = quaternion_matrix([pose.orientation.x, pose.orientation.y, pose.orientation.z, pose.orientation.w])
+
+        # Calculate the adjusted direction using dot product directly
+        adjusted_direction = rotation_matrix[:3, :3].dot([movement_direction.x, movement_direction.y, movement_direction.z])
+
+        # Compute and return the new position directly
+        return Point(
+            x=pose.position.x + adjusted_direction[0] * distance,
+            y=pose.position.y + adjusted_direction[1] * distance,
+            z=pose.position.z + adjusted_direction[2] * distance,
         )
-        link_rot_mat = link_rot_mat @ correction_rot_mat
-
-        # get tf from source to target
-        H = self.get_H_matrix()
-
-        # change reference from xsens to world
-        link_rot_mat = H[:3, :3] @ link_rot_mat
-
-        # return orientation in axis-angle
-        return RotConverter.rotmat2aa(link_rot_mat)
-
-    def get_H_matrix(self) -> np.ndarray:
-        """
-        This function returns the homogeneous matrix that represent the transformation
-        from the source_frame to the target_frame. Returns identity if the tf cannot be found.
-
-        ---
-        ### Returns:
-        - H (np.ndarray): 4x4 homgeneous matrix
-        """
-
-        try:
-            tf: TransformStamped = self.tf_buffer.lookup_transform(
-                self.tf_target_frame,
-                self.tf_source_frame,
-                Time(),
-            )
-            H = self.tf2H(tf)
-        except TransformException as ex:
-            self.get_logger().debug(
-                f"Could not transform {self.tf_target_frame} to {self.tf_source_frame}: {ex}"
-            )
-            H = np.eye(4)
-        return H
 
 
 def main():
@@ -407,3 +414,6 @@ def main():
         rclpy.spin(node)
     except KeyboardInterrupt:
         print(f"\rNode xsens_to_smpl stopped", flush=True)
+
+    node.destroy_node()
+    rclpy.shutdown()

@@ -9,9 +9,6 @@ from rclpy.parameter import Parameter
 from rt_hmp_interfaces.msg import HumanPose
 from hmp_utils import MocapLoader, MocapData, H36MConstants, SmplConstants
 
-# enable colorized output for ROS2
-os.environ["RCUTILS_COLORIZED_OUTPUT"] = "1"
-
 
 class PosePublisher(Node):
     """

@@ -43,6 +43,17 @@ class BaseProcessor(ABC):
         pass
 
     @abstractmethod
+    def get_framerate(self) -> int:
+        """
+        Get the framerate of the model.
+
+        ---
+        ### Returns:
+        - `framerate` (int): Framerate of the model.
+        """
+        pass
+
+    @abstractmethod
     def get_model_frames(self) -> tuple[int, int]:
         """
         Get the number of input and output frames of the model.

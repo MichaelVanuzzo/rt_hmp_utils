@@ -95,7 +95,7 @@ class XSensToSmpl(Node):
             raise RuntimeError("Parameter mvn2smpl_mapping_file_path not set")
 
         # create subscription to mvn skeleton topic
-        self.skeleton_sub = self.create_subscription(
+        self.skeleton_subscriber = self.create_subscription(
             msg_type=StampedSkeleton,
             topic=self.get_parameter("input_mvn_skeleton_topic").value,
             callback=self.skeleton_callback,

@@ -3,6 +3,9 @@ from launch_ros.actions import Node
 
 
 def generate_launch_description():
+
+    ws_name = "experiment_rt_ws"
+
     return LaunchDescription(
         [
             Node(
@@ -11,28 +14,20 @@ def generate_launch_description():
                 name="zero_amass_pose_processor",
                 output="screen",
                 parameters=[
-                    {"input_topic": "pose"},
-                    {"output_topic": "skeleton_group"},
+                    {"human_pose_input_topic": "/human_pose"},
+                    {"predicted_skeletons_output_topic": "/predictions/skeleton_group"},
+                    {"predicted_human_pose_sequence_output_topic": "/predictions/human_pose_sequence"},
+                    {"publish_skeletons_tfs": False},
+                    {"starting_predicted_skeletons_id": 1000},
+                    {"publish_current_pose": True},
                     {"processor_framerate": 25},
-                    {"model_input_framerate": 25},
                     {"max_input_framerate": 150},
-                    {"resample_tolerance": 5.0},
+                    {"resample_tolerance_percentage": 1.0},
                     {"hmp_model": "ZERO"},
-                    {
-                        "config_file": "~/rt_ws/src/rt_hmp_utils/resource/model_config/ZERO/config_amass.yaml"
-                    },
-                    {"output_scale_factor": 1.0},
-                    {"skeleton_offset": [0.3, 0.0, 0.0]},
-                    {"fixed_offset": [0.0, 0.0, 1.0]},
-                    {"ignore_output_trans": True},
+                    {"hmp_model_config_file_path": f"~/{ws_name}/src/rt_hmp_utils/rt_hmp_utils/hmp_models/ZERO/config_amass.yaml"},
+                    {"apply_root_trans": True},
                     {"apply_root_rotation": True},
-                    {"axis_order": "xyz"},
-                    {"indices_to_publish": [-999]},
-                    {"save_prediction": 75},
-                    {
-                        "save_prediction_path": "~/rt_ws/src/rt_hmp_utils/rt_hmp_utils/visualize"
-                    },
-                    {"stats_path": "~/rt_ws/src/rt_hmp_utils/rt_hmp_utils/stats"},
+                    # {"indices_to_publish": []},
                 ],
             )
         ]

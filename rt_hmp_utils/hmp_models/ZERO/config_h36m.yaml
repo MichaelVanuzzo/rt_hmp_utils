@@ -1,3 +1,4 @@
 input_frames: 50
 output_frames: 25
+framerate: 25
 body_model_type: h36m

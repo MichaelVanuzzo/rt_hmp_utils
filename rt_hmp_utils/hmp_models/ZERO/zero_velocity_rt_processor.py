@@ -45,6 +45,9 @@ class ZeroVelocityProcessor(BaseProcessor):
     def get_model_frames(self) -> tuple[int, int]:
         return self.args.input_frames, self.args.output_frames
 
+    def get_framerate(self) -> int:
+        return self.args.framerate
+
     def get_body_model_type(self) -> str:
         return self.args.body_model_type
 

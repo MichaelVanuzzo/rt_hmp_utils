@@ -12,15 +12,13 @@ import numpy as np
 from scipy.interpolate import interp1d
 from typing import Optional
 from rt_hmp_interfaces.msg import HumanPose, HumanPoseSeq
-from hiros_skeleton_msgs.msg import SkeletonGroup, Skeleton, Marker, Link
+from hiros_skeleton_msgs.msg import SkeletonGroup, Skeleton
 from tf2_ros import TransformBroadcaster
-from geometry_msgs.msg import Point, Quaternion
 from hmp_utils import (
     ForwardKinematics,
     H36MConstants,
     SmplConstants,
     BodyConstants,
-    RotConverter,
 )
 
 from .model_processors import BaseProcessor
@@ -84,6 +82,14 @@ class PoseProcessor(Node):
                     ),
                 ),
                 (
+                    "publish_current_pose",
+                    True,
+                    PD(
+                        description="publish the current pose in the predicted_skeletons_output_topic and predicted_human_pose_sequence_output_topic",
+                        type=Parameter.Type.BOOL.value,
+                    ),
+                ),
+                (
                     "processor_framerate",
                     25,
                     PD(
@@ -124,7 +130,7 @@ class PoseProcessor(Node):
                     ),
                 ),
                 (
-                    "apply_output_trans",
+                    "apply_root_trans",
                     True,
                     PD(
                         description="don't add the model's output trans to the output keypoints",
@@ -158,9 +164,12 @@ class PoseProcessor(Node):
         predicted_skeletons_output_topic = self.get_parameter("predicted_skeletons_output_topic").value
         self._predicted_skeletons_publisher = self.create_publisher(SkeletonGroup, predicted_skeletons_output_topic, 10)
         self._starting_predicted_skeletons_id = self.get_parameter("starting_predicted_skeletons_id").value
+        self._publish_current_pose = self.get_parameter("publish_current_pose").value
         predicted_human_pose_sequence_output_topic = self.get_parameter("predicted_human_pose_sequence_output_topic").value
-        if not predicted_human_pose_sequence_output_topic:
+        if predicted_human_pose_sequence_output_topic:
             self._predicted_human_pose_sequence_publisher = self.create_publisher(HumanPoseSeq, predicted_human_pose_sequence_output_topic, 10)
+        else:
+            self._predicted_human_pose_sequence_publisher = None
         self._publish_skeletons_tfs = self.get_parameter("publish_skeletons_tfs").value
         if self._publish_skeletons_tfs:
             self._tf_broadcaster = TransformBroadcaster(self)
@@ -171,8 +180,8 @@ class PoseProcessor(Node):
 
         # processor initialization
         self._hmp_model = HmpModels[self.get_parameter("hmp_model").value]
-        self._processor = self.get_processor(self._hmp_model)
         self._config_file = os.path.expanduser(self.get_parameter("hmp_model_config_file_path").value)
+        self._processor = self.get_processor(self._hmp_model)
         self._model_framerate = self._processor.get_framerate()
         self._input_frames, self._output_frames = self._processor.get_model_frames()
         self._body_model_type = self._processor.get_body_model_type()
@@ -191,7 +200,7 @@ class PoseProcessor(Node):
         self._resample_tolerance_percentage = self.get_parameter("resample_tolerance_percentage").value
 
         # output skeleton parameters
-        self._apply_output_trans = self.get_parameter("apply_output_trans").value
+        self._apply_root_trans = self.get_parameter("apply_root_trans").value
         self._apply_root_rotation = self.get_parameter("apply_root_rotation").value
         self._indices_to_publish = self.get_parameter("indices_to_publish").value
         if not self._indices_to_publish:
@@ -207,7 +216,7 @@ class PoseProcessor(Node):
         self._num_joints = self._body_constants.NUM_KEYPOINTS
         self._buffer_size = self._input_frames * max_frame_rate_factor
         self._rots = np.zeros((self._buffer_size, self._num_joints, 3), dtype=np.float32)  # [frames, joints, features]
-        self._trans = np.zeros((self._buffer_size, 3), dtype=np.float32)  # [frames, features]
+        self._trans = np.zeros((self._buffer_size, 1, 3), dtype=np.float32)  # [frames, 1, features]
         self._msg_times_ns = np.zeros((self._buffer_size), dtype=np.int64)  # [frames]
         self._msg_frame = ""
         self._buffer_idx = 0
@@ -247,10 +256,10 @@ class PoseProcessor(Node):
         """Convert circular buffer data to sequential order."""
         if not self._buffer_full:
             # Buffer hasn't wrapped yet so return only the filled portion
-            return data_array[: self.buffer_idx]
+            return data_array[: self._buffer_idx]
         else:
             # Buffer has wrapped so return the data in sequential order
-            return np.concatenate([data_array[self.buffer_idx :], data_array[: self.buffer_idx]])
+            return np.concatenate([data_array[self._buffer_idx :], data_array[: self._buffer_idx]])
 
     def hmp_processing_callback(self):
         """
@@ -271,7 +280,7 @@ class PoseProcessor(Node):
         # process the buffers with the hmp model
         start_time_ns = time.time_ns()
         try:
-            output_rots, output_trans = self._processor.process(input_rots, input_trans)  # TODO fix this
+            output_rots, output_trans = self._processor.process(input_rots, input_trans)
             # use zero velocity for predicted trans if the model doesn't provide them
             if output_trans is None:
                 output_trans = np.tile(input_trans[-1], (self._output_frames, 1))
@@ -286,11 +295,11 @@ class PoseProcessor(Node):
         if process_fps < self._processor_framerate:
             self.get_logger().warning(f"Processing is too slow! Achieved: {process_fps:.1f} fps, Required: {self._processor_framerate:.1f} fps")
 
-        if self.publish_past_poses:
-            pass  # TODO
-
         # publish the prediction
-        self.publish_prediction(output_rots, output_trans, last_rot=input_rots[-1], last_tran=input_trans[-1])
+        if self._publish_current_pose:
+            self.publish_prediction(output_rots, output_trans, last_rot=input_rots[-1], last_tran=input_trans[-1])
+        else:
+            self.publish_prediction(output_rots, output_trans)
 
     def get_processor(self, hmp_model: HmpModels) -> BaseProcessor:
         """
@@ -428,7 +437,7 @@ class PoseProcessor(Node):
         """
 
         # set trans to zero if it is None or if the ignore flag is set
-        if trans is None or not self._apply_output_trans:
+        if trans is None or not self._apply_root_trans:
             trans = np.zeros((self._output_frames, 1, 3))
 
         # get the keypoints positions by applying the forward kinematic
@@ -448,10 +457,11 @@ class PoseProcessor(Node):
         skeleton_group = SkeletonGroup()
         skeleton_group.header.stamp = last_msg_time.to_msg()
         skeleton_group.header.frame_id = self._msg_frame
-        human_pose_seq = HumanPoseSeq()
-        human_pose_seq.header.stamp = last_msg_time.to_msg()
-        human_pose_seq.header.frame_id = self._msg_frame
-        human_pose_seq.framerate = self._model_framerate
+        if self._predicted_human_pose_sequence_publisher is not None:
+            human_pose_seq = HumanPoseSeq()
+            human_pose_seq.header.stamp = last_msg_time.to_msg()
+            human_pose_seq.header.frame_id = self._msg_frame
+            human_pose_seq.framerate = self._model_framerate
         if last_rot is not None:
             skeleton_group.skeletons.append(
                 self.create_skeleton(
@@ -465,13 +475,14 @@ class PoseProcessor(Node):
                     skeleton_id=self._starting_predicted_skeletons_id,
                 )
             )
-            human_pose_seq.poses.append(
-                self.create_human_pose(
-                    rot=last_rot,
-                    tran=last_tran,
-                    msg_time=last_msg_time,
+            if self._predicted_human_pose_sequence_publisher is not None:
+                human_pose_seq.poses.append(
+                    self.create_human_pose(
+                        rot=last_rot,
+                        tran=last_tran,
+                        msg_time=last_msg_time,
+                    )
                 )
-            )
 
         for idx in range(keypoints.shape[0]):
             # check if the index is in the indices_to_publish list
@@ -480,7 +491,7 @@ class PoseProcessor(Node):
 
             pose_time = last_msg_time + rclpy.time.Duration(nanoseconds=(idx + 1) * self._input_frame_period_ns)
 
-            # # create the Skeleton message for the i-th frame
+            # create the Skeleton message for the i-th frame
             skeleton_group.skeletons.append(
                 self.create_skeleton(
                     keypoints=keypoints[idx],
@@ -491,18 +502,21 @@ class PoseProcessor(Node):
             )
 
             # create the HumanPoseSeq message
-            human_pose_seq.poses.append(
-                self.create_human_pose(
-                    rot=rots[idx],
-                    tran=trans[idx],
-                    msg_time=pose_time,
+            if self._predicted_human_pose_sequence_publisher is not None:
+                human_pose_seq.poses.append(
+                    self.create_human_pose(
+                        rot=rots[idx],
+                        tran=trans[idx],
+                        msg_time=pose_time,
+                    )
                 )
-            )
 
         # publish the SkeletonGroup message
         self._predicted_skeletons_publisher.publish(skeleton_group)
+
         # publish the HumanPoseSeq message
-        self._predicted_human_pose_sequence_publisher.publish(human_pose_seq)
+        if self._predicted_human_pose_sequence_publisher is not None:
+            self._predicted_human_pose_sequence_publisher.publish(human_pose_seq)
 
     def create_skeleton(self, keypoints: np.ndarray, rots: np.ndarray, src_time: rclpy.time.Time, skeleton_id: int) -> Skeleton:
         """
@@ -537,7 +551,7 @@ class PoseProcessor(Node):
         ---
         ### Args:
         - `rot` (np.ndarray): Rotation of the human pose with shape (num_joints, 3).
-        - `tran` (np.ndarray): Translation of the human pose with shape (3,).
+        - `tran` (np.ndarray): Translation of the human pose with shape (1, 3).
         - `msg_time` (rclpy.time.Time): Time of the message.
 
         ---
@@ -551,7 +565,9 @@ class PoseProcessor(Node):
         pose.num_joints = self._num_joints
         pose.rots = rot.flatten().tolist()
         if tran is not None:
-            pose.trans = tran.flatten().tolist()
+            pose.trans.x = tran.flatten()[0]
+            pose.trans.y = tran.flatten()[1]
+            pose.trans.z = tran.flatten()[2]
         return pose
 
 

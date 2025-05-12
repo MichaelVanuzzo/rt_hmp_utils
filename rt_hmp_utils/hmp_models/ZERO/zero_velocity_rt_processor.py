@@ -2,7 +2,7 @@
 
 import numpy as np
 from typing import Optional
-from ...model_processors.base_processor import BaseProcessor
+from ...model_processor.base_processor import BaseProcessor
 
 import yaml
 import argparse

@@ -21,7 +21,7 @@ from hmp_utils import (
     BodyConstants,
 )
 
-from .model_processors import BaseProcessor
+from .model_processor import BaseProcessor
 from .hmp_models_enum import HmpModels
 from .xsens_to_smpl import XSensToSmpl
 

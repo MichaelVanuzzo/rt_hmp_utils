@@ -2,7 +2,7 @@ from enum import Enum
 from typing import Type
 import warnings
 
-from .model_processors import BaseProcessor, ZeroVelocityProcessor
+from .model_processor import BaseProcessor, ZeroVelocityProcessor
 
 try:
     from .hmp_models.DMGNN.real_time.dmgnn_rt_processor import DmgnnProcessor

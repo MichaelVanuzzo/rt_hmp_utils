@@ -62,9 +62,21 @@ To use the Xsens related noded, install the Xsens SDK:
     sudo ./mtsdk_linux-******.sh
     ```
 
-- Follow the installation instructions.
+### 4. Install `tf-transformations`
 
----
+Install the `tf-transformations` package, which is a dependency for this project. You can install it using the following command:
+
+```bash
+sudo apt-get install ros-${ROS_DISTRO}-tf-transformations
+```
+
+Alternatively, you can use `rosdep` to install all dependencies, including `tf-transformations`:
+
+```bash
+rosdep install --from-paths src --ignore-src -r -y
+```
+
+Ensure that all dependencies are correctly installed before proceeding.
 
 ## Running the Package
 

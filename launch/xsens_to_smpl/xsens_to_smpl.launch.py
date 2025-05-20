@@ -19,8 +19,8 @@ def generate_launch_description():
                 output="screen",
                 parameters=[
                     {"input_mvn_skeleton_topic": "/pose_estimation/xsens/mvn/suit0/skeleton"},
-                    {"output_human_pose_topic": "/human_pose"},
-                    {"output_smpl_skeleton_topic": "/smpl_skeleton"},
+                    {"output_human_pose_topic": "/xsens2smpl/human_pose"},
+                    {"output_smpl_skeleton_topic": "/xsens2smpl/smpl_skeleton"},
                     {"skeleton_id": -1},
                     {"publish_smpl_skeleton_tfs": True},
                     {"mvn2smpl_mapping_file_path": mvn2smpl_mapping_file_path},

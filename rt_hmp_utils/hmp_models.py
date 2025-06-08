@@ -2,20 +2,21 @@ from enum import Enum
 from typing import Type
 import warnings
 
-from .model_processor import BaseProcessor, ZeroVelocityProcessor
+from .base_processor import BaseProcessor
+from .hmp_processors.ZERO.zero_velocity_rt_processor import ZeroVelocityProcessor
 
 try:
-    from .hmp_models.DMGNN.real_time.dmgnn_rt_processor import DmgnnProcessor
+    from .hmp_processors.DMGNN.real_time.dmgnn_rt_processor import DmgnnProcessor
 except ImportError:
     warnings.warn("DMGNN submodule not available")
     DmgnnProcessor = None
 try:
-    from .hmp_models.HRI.real_time.hri_rt_processor import HriProcessor
+    from .hmp_processors.HRI.real_time.hri_rt_processor import HriProcessor
 except ImportError:
     warnings.warn("HRI submodule not available")
     HriProcessor = None
 try:
-    from .hmp_models.PVRED.real_time.pvred_rt_processor import PvredProcessor
+    from .hmp_processors.PVRED.real_time.pvred_rt_processor import PvredProcessor
 except ImportError:
     warnings.warn("PVRED submodule not available")
     PvredProcessor = None
@@ -27,7 +28,7 @@ class HmpModels(Enum):
     PVRED = "PVRED"
     ZERO = "ZERO"
 
-    def processor(self) -> Type[BaseProcessor]:
+    def get_processor(self) -> Type[BaseProcessor]:
         processors = {
             HmpModels.DMGNN: DmgnnProcessor,
             HmpModels.HRI: HriProcessor,

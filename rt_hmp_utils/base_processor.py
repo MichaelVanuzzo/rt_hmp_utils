@@ -4,6 +4,8 @@ import numpy as np
 from typing import Optional
 from abc import ABC, abstractmethod
 
+from hmp_utils import BodyModelType
+
 
 class BaseProcessor(ABC):
 
@@ -65,13 +67,13 @@ class BaseProcessor(ABC):
         pass
 
     @abstractmethod
-    def get_body_model_type(self) -> str:
+    def get_body_model_type(self) -> BodyModelType:
         """
         Get the body model type of the model.
 
         ---
         ### Returns:
-        - `body_model_type` (str): Body model type processed by the model.
+        - `body_model_type` (BodyModelType): Body model type of the model, defined in the BodyModelType enum.
         """
         pass
 

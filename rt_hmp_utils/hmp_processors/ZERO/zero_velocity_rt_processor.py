@@ -2,10 +2,12 @@
 
 import numpy as np
 from typing import Optional
-from ...model_processor.base_processor import BaseProcessor
+from ...base_processor import BaseProcessor
 
 import yaml
 import argparse
+
+from hmp_utils import BodyModelType
 
 
 class ZeroVelocityProcessor(BaseProcessor):
@@ -48,8 +50,13 @@ class ZeroVelocityProcessor(BaseProcessor):
     def get_framerate(self) -> int:
         return self.args.framerate
 
-    def get_body_model_type(self) -> str:
-        return self.args.body_model_type
+    def get_body_model_type(self) -> BodyModelType:
+        if self.args.body_model_type == "h36m":
+            return BodyModelType.H36M
+        elif self.args.body_model_type == "smpl":
+            return BodyModelType.SMPL
+        else:
+            raise NotImplementedError(f"Invalid body model type: {self.body_model_type}")
 
     def forward_kinematic_in_process(self) -> bool:
         return False

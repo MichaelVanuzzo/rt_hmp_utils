@@ -1,4 +1,14 @@
+import os
 from setuptools import setup, find_packages
+
+
+def find_files(directory):
+    paths = []
+    for root, _, files in os.walk(directory):
+        for file in files:
+            paths.append(os.path.relpath(os.path.join(root, file), "rt_hmp_utils"))
+    return paths
+
 
 setup(
     name="rt_hmp_utils",
@@ -22,7 +32,7 @@ setup(
         "hmp_utils>=0.1.0",
     ],
     package_data={
-        "rt_hmp_utils": ["hmp_processors/**/*"],
+        "rt_hmp_utils": find_files("rt_hmp_utils/hmp_processors"),
     },
     python_requires=">=3.6",
 )

@@ -34,7 +34,7 @@ class HumanMotionPredictor:
         output_rots, output_trans = self._processor.process(input_rots, input_trans)
         # use zero velocity for predicted trans if the model doesn't provide them
         if output_trans is None:
-            output_trans = np.tile(input_trans[-1], (output_rots.shape[0], 1))
+            output_trans = np.tile(input_trans[-1], (output_rots.shape[0], 1, 1))
 
         return output_rots, output_trans
 

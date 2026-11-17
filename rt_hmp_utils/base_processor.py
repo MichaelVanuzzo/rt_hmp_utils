@@ -1,5 +1,3 @@
-# base class for the other processor classes
-
 import numpy as np
 from typing import Optional
 from abc import ABC, abstractmethod
@@ -8,6 +6,7 @@ from hmp_utils import BodyModelType
 
 
 class BaseProcessor(ABC):
+    """Abstract base class for real-time HMP model processors."""
 
     @abstractmethod
     def __init__(
@@ -39,8 +38,9 @@ class BaseProcessor(ABC):
 
         ---
         ### Returns:
-        - `predicted_rots`, `predicted_trans` (tuple[np.ndarray, Optional[np.ndarray]]):
-            Predicted rotations and translations if `trans` was provided and the model supports it.
+        - `predicted_poses`, `predicted_trans` (tuple[np.ndarray, Optional[np.ndarray]]):
+            Predicted joint rotations (or 3D joint positions when `forward_kinematic_in_process()` is True)
+            and optional predicted root translations.
         """
         pass
 
@@ -85,5 +85,16 @@ class BaseProcessor(ABC):
         ---
         ### Returns:
         - True if the forward kinematic is applied, False otherwise.
+        """
+        pass
+
+    def set_apply_root_rotation(self, apply_root_rotation: bool) -> None:
+        """
+        Configure whether root rotation should be applied inside `process()` when
+        `forward_kinematic_in_process()` is True. No-op for rotation-space models.
+
+        ---
+        ### Args:
+        - `apply_root_rotation` (bool): Whether to apply the last observed pelvis rotation to predicted poses.
         """
         pass

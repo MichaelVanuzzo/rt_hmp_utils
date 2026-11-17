@@ -1,9 +1,16 @@
-[submodule "rt_hmp_utils/hmp_processors/PVRED"]
-	path = rt_hmp_utils/hmp_processors/PVRED
-	url = git@github.com:Human-Pose-Forecasting/PVRED.git
-[submodule "rt_hmp_utils/hmp_processors/HRI"]
-	path = rt_hmp_utils/hmp_processors/HRI
-	url = git@github.com:Human-Pose-Forecasting/HisRepItself.git
+[submodule "rt_hmp_utils/hmp_processors/AUXFORMER"]
+	path = rt_hmp_utils/hmp_processors/AUXFORMER
+	url = https://github.com/MichaelVanuzzo/rt-hmp-auxformer.git
+	branch = main
 [submodule "rt_hmp_utils/hmp_processors/DMGNN"]
 	path = rt_hmp_utils/hmp_processors/DMGNN
-	url = git@github.com:Human-Pose-Forecasting/DMGNN.git
+	url = https://github.com/MichaelVanuzzo/rt-hmp-dmgnn.git
+	branch = main
+[submodule "rt_hmp_utils/hmp_processors/HRI"]
+	path = rt_hmp_utils/hmp_processors/HRI
+	url = https://github.com/MichaelVanuzzo/rt-hmp-hri.git
+	branch = main
+[submodule "rt_hmp_utils/hmp_processors/PVRED"]
+	path = rt_hmp_utils/hmp_processors/PVRED
+	url = https://github.com/MichaelVanuzzo/rt-hmp-pvred.git
+	branch = main

@@ -20,12 +20,18 @@ try:
 except ImportError:
     warnings.warn("PVRED submodule not available")
     PvredProcessor = None
+try:
+    from .hmp_processors.AUXFORMER.real_time.auxformer_rt_processor import AuxformerProcessor
+except ImportError:
+    warnings.warn("AUXFORMER submodule not available")
+    AuxformerProcessor = None
 
 
 class HmpModels(Enum):
     DMGNN = "DMGNN"
     HRI = "HRI"
     PVRED = "PVRED"
+    AUXFORMER = "AUXFORMER"
     ZERO = "ZERO"
 
     def get_processor(self) -> Type[BaseProcessor]:
@@ -33,6 +39,7 @@ class HmpModels(Enum):
             HmpModels.DMGNN: DmgnnProcessor,
             HmpModels.HRI: HriProcessor,
             HmpModels.PVRED: PvredProcessor,
+            HmpModels.AUXFORMER: AuxformerProcessor,
             HmpModels.ZERO: ZeroVelocityProcessor,
         }
         processor = processors[self]

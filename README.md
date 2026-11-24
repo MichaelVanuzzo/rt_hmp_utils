@@ -77,4 +77,4 @@ If you use this package or the RT-HMP framework, please cite:
 
 ## License
 
-`rt_hmp_utils` is released under the GNU Affero General Public License v3.0 (AGPL-3.0) — see [LICENSE](LICENSE). The model submodules under `rt_hmp_utils/hmp_processors/` retain their respective upstream licenses and attributions (see each submodule's `README.md` and `LICENSE`).
+`rt_hmp_utils` is released under the GNU Affero General Public License v3.0 (AGPL-3.0); see [LICENSE](LICENSE). The model submodules under `rt_hmp_utils/hmp_processors/` retain their respective upstream licenses and attributions (see each submodule's `README.md` and `LICENSE`).
